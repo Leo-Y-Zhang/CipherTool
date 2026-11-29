@@ -12,6 +12,30 @@ nothing to publish to.
 Add entries here as you work. Suggested headings: `Added`, `Changed`,
 `Fixed`, `Removed`.
 
+### Fixed
+
+- **Morse is read first, then the letters are solved.** A paste of dots,
+  dashes and `/` stopped at the letterless-input exit, so even plain Morse
+  came back as a fixed-length code cut in threes. `auto_solve` now decodes
+  Morse before anything else: plain English is the answer, and anything else
+  goes through the whole pipeline as a ciphertext ("Morse code, then
+  Vigenere"). 2023 6B (Morse over a period-5 Vigenere, key WARNE) and 2023 7B
+  (Morse over a 7-column transposition): weak/promising -> strong, letter
+  perfect.
+- **The all-digit branch also tries split coordinates.** It tried only the
+  interleaved square and returned, so 2024 8B (3,026 digits, rows written as
+  one block, then columns) came back weak in 5 s while `seriated` reads it in
+  3. Now asked whenever the square is not strong. 2024 8B: strong, letter
+  perfect.
+- **Split coordinates in two alphabets.** 2024 7B wrote the rows as `a`-`e`
+  and the columns as `1`-`5`: ten symbols, over the eight-symbol limit, so
+  `seriated` refused it before looking at the split. Two alphabets are now
+  accepted when they are disjoint and each keeps to its own half. 2024 7B:
+  strong, letter perfect (it went to Playfair for 425 s before).
+- Archive check, release runner settings (deep, 270 s), every archived
+  chapter 1-8 of 2023-2025 plus 2018 chapters 8-9: 44 of 48 letter perfect
+  before, and the four misses above were never labelled strong.
+
 ### Added
 
 - **`fixed_codes.py` -- letters written as equal-length mark codes.** 2024

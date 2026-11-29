@@ -2627,6 +2627,21 @@ entirely. A high index of coincidence is also what a COLLAPSE looks like, and
 nothing else in the detector could tell the two apart. A floor on distinct
 cells now sits underneath it.
 
+### Two alphabets, and the digit-only route
+
+2024 7B is the same construction with each half written in its own labels:
+rows as `a`-`e`, columns as `1`-`5`. That is ten symbols, and the detector
+refused anything over eight before looking at a split. It now also accepts two
+alphabets when they are disjoint, each holds two to eight symbols, and each
+stays in its own half (outside `SLACK` of the middle). A stream that only mixes
+ten symbols is still refused, and so is a shuffle of each half (the usual
+control).
+
+2024 8B is written in digits, and an all-digit paste takes its own branch in
+`auto_solve`. That branch tried only the interleaved square and returned, so
+this stage was never asked. It is now asked whenever the square is not
+`strong`.
+
 ## Stacked ciphers: a polyalphabetic under a transposition (`stacked.py`)
 
 ### The problem
@@ -2896,6 +2911,25 @@ Limitation, and it bites quietly: a newline is folded to a **single** space,
 which is a letter separator. Morse transcribed one word per line therefore
 decodes as a single run-together word unless the line breaks happen to carry
 trailing spaces.
+
+### Morse as an outer layer (`auto.py`)
+
+Morse is a notation, and setters put a cipher underneath it: 2023 6B is Morse
+over a period-5 Vigenere, 2023 7B Morse over a 7-column transposition, both in
+five-letter groups. When the whole paste passes `is_morse`, `auto_solve`
+decodes it before anything else. If the decoded letters already read as
+English (the usual `strong` test), that is the answer. Otherwise the letters
+are handed to the whole pipeline as a new ciphertext with the remaining time,
+and every candidate it returns is named "Morse code, then ..." so the two
+layers stay visible. The plain reading is not offered in that case: against
+the decoded letters it is the identity, and the candidate set would report
+the message as unencrypted. Fewer than 40 decoded letters and the layer steps
+aside.
+
+Before this, a Morse paste never reached the encodings stage at all: it has no
+letters, so it stopped at the letterless-input exit after the fixed-length
+code reader had cut the marks in threes. That reader still runs for other mark
+streams.
 
 ## Identification: what `identify` demands before it speaks (`encodings.py`)
 

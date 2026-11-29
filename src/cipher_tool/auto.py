@@ -606,6 +606,90 @@ def order_stages(stages: Sequence[Stage], stats: TextStatistics) -> list[Stage]:
 # ---------------------------------------------------------------------------
 
 
+#: Fewest decoded letters before a Morse paste is solved as a ciphertext.
+#: Below it no solver here can say anything, and the plain reading is all
+#: there is.
+MORSE_LAYER_MINIMUM_LETTERS = 40
+
+
+def _solve_under_morse(normalized: NormalizedText, *, scorer: EnglishScorer,
+                       effort: str, top: int, seed: int | None,
+                       max_time: float | None,
+                       stages: Sequence[Stage] | None) -> "AutoResult | None":
+    """Decode a Morse paste and run the whole pipeline on the letters.
+
+    Returns None when the decoded message is too short to solve, so the
+    caller carries on as before. When the plain reading is already English
+    it is the answer and nothing else is searched. Otherwise it is NOT
+    offered: measured against the decoded letters it is the identity, and a
+    best candidate that is the identity is reported as "does not appear to be
+    encrypted", which is false of a message that arrived as Morse.
+    """
+    started = time.monotonic()
+    decoded = encodings.decode_morse(normalized.original)
+    letters = "".join(c for c in decoded.upper() if c.isalpha())
+    if len(letters) < MORSE_LAYER_MINIMUM_LETTERS:
+        return None
+    marks = sum(1 for c in normalized.original if c in ".-")
+    note = (f"{marks} marks read as {len(letters)} letters, then solved as a "
+            "ciphertext")
+
+    plain = Candidate(method="Morse code", key="international Morse",
+                      score=scorer.score(letters), plaintext=letters,
+                      diagnostics=annotate({}, letters, scorer))
+    if plain.confidence() == "strong":
+        # No identity guard: against the decoded letters the plain reading
+        # IS the identity, but the input was the marks, and reading them is
+        # the decryption.
+        result = _empty_result(decoded, identity_guard=False)
+        result.candidates.add(plain)
+        result.stages.append(StageReport(
+            "Morse code (outer layer)", "encoding", ran=True,
+            seconds=time.monotonic() - started, candidates=1,
+            best_score=plain.score, best_confidence="strong",
+            note=f"{marks} marks read as {len(letters)} letters of English"))
+        result.seconds = time.monotonic() - started
+        return result
+
+    remaining = (None if max_time is None
+                 else max(max_time - (time.monotonic() - started), 0.05))
+    inner = auto_solve(decoded, scorer=scorer, effort=effort, top=top,
+                       seed=seed, max_time=remaining, stages=stages)
+    result = _empty_result(decoded, like=inner)
+    for candidate in inner.candidates.ranked():
+        result.candidates.add(replace(
+            candidate, method=f"Morse code, then {candidate.method}",
+            diagnostics={**candidate.diagnostics, "outer_layer": "Morse"}))
+    best = result.candidates.best()
+    result.stages = [StageReport(
+        "Morse code (outer layer)", "encoding", ran=True,
+        seconds=time.monotonic() - started, candidates=len(result.candidates),
+        best_score=best.score if best else None,
+        best_confidence=best.confidence() if best else None,
+        note=note)] + list(inner.stages)
+    result.seconds = time.monotonic() - started
+    return result
+
+
+def _empty_result(text: str, *, like: "AutoResult | None" = None,
+                  identity_guard: bool = True) -> "AutoResult":
+    """An empty result over *text*, copying the bookkeeping of *like*."""
+    normalized = normalize(text)
+    result = AutoResult(
+        normalized=normalized,
+        stats=like.stats if like is not None else analyse(normalized),
+        candidates=CandidateSet(
+            source_letters=normalized.letters if identity_guard else None),
+        effort=like.effort if like is not None else "normal",
+        time_budget=like.time_budget if like is not None else None,
+        budget_exhausted=like.budget_exhausted if like is not None else False,
+    )
+    if like is not None:
+        result.non_prose_block = like.non_prose_block
+        result.structure = like.structure
+    return result
+
+
 def auto_solve(
     source: str | NormalizedText,
     *,
@@ -657,6 +741,20 @@ def auto_solve(
     )
 
     spent = 0.0
+    if encodings.is_morse(normalized.original):
+        # Morse is a NOTATION, and setters put a cipher underneath it. 2023
+        # 6B (6,816 marks, a period-5 Vigenere) and 7B (1,515 marks, a
+        # 7-column transposition) were read below as a fixed-length code cut
+        # in threes and came back `weak` and `promising`; even a PLAIN Morse
+        # message did, because the encodings stage sits behind the
+        # letterless-input exit and never ran. Read the marks first, then
+        # solve the letters as a ciphertext in their own right.
+        layered = _solve_under_morse(
+            normalized, scorer=engine, effort=effort, top=top, seed=seed,
+            max_time=max_time, stages=stages)
+        if layered is not None:
+            return layered
+
     if fixed_codes.readings(normalized):
         # Checked before Trifid: a code of six marks read in threes looks
         # like a ternary stream (2024 9B went there and failed).
@@ -760,6 +858,32 @@ def auto_solve(
                       + (" (odd count: the final unpaired digit was left out)"
                          if odd else "")),
             ))
+            if best is None or best.confidence() != "strong":
+                # The same digits with the coordinates written as two blocks
+                # rather than interleaved. 2024 8B (3,026 digits) came back
+                # `weak` from the square above in five seconds and the branch
+                # returned; `seriated` reads it at `strong` in three. Its
+                # detector looks at thirteen split positions, so asking costs
+                # nothing on an interleaved square. It is handed every digit:
+                # it allows for a stray symbol itself.
+                started = time.monotonic()
+                found = seriated.solve(digits, scorer=engine, top=top,
+                                       seed=seed)
+                ranked = found.ranked()[:top]
+                for candidate in ranked:
+                    result.candidates.add(candidate)
+                best = result.candidates.best()
+                result.stages.append(StageReport(
+                    "Polybius (split coordinates)", "fractionating", ran=True,
+                    seconds=time.monotonic() - started,
+                    candidates=len(ranked),
+                    best_score=best.score if best else None,
+                    best_confidence=best.confidence() if best else None,
+                    note=("first coordinates written as one block, then the "
+                          "second" if ranked else
+                          "no split near the middle pairs the digits as "
+                          "letters"),
+                ))
             return result
         # The other all-digit family named above. A Nihilist message is sums
         # running up to 110, so its digit stream uses all ten digits and
