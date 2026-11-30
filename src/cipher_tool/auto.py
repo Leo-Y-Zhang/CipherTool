@@ -46,6 +46,7 @@ from typing import Any, Callable, Sequence
 from . import (
     adfgvx,
     affine,
+    aligned,
     atbash,
     autokey,
     beaufort,
@@ -459,6 +460,12 @@ def build_stages(effort: str, top: int, seed: int | None) -> list[Stage]:
         # signal inside contiguous blocks; everything else gets nothing.
         Stage("stacked (polyalphabetic + transposition)", "polyalphabetic",
               "normal", 4.0, stacked.solve, {"top": top, "seed": seed}),
+        # A substitution under a periodic shift (2017 6B: an affine alphabet
+        # at period 15). Line the columns up by their letter counts and one
+        # substitution is left. Refuses in milliseconds when no period's
+        # columns read as English, or when the text is already one alphabet.
+        Stage("substitution under a periodic shift", "polyalphabetic",
+              "normal", 4.0, aligned.solve, {"top": top, "seed": seed}),
 
         # The OTHER stacking order, and the one the stage above cannot see: a
         # MONOALPHABETIC substitution with a block permutation over it. That is

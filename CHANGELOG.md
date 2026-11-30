@@ -57,12 +57,18 @@ Add entries here as you work. Suggested headings: `Added`, `Changed`,
   half the budget, and its best-screened period keeps restarting until it
   reads `strong` or the clock runs out. 2016 7B (period 4): `weak` at 4% ->
   `strong`, letter perfect (2 of 2 runs at 270 s).
+- **A substitution under a periodic shift (`aligned.py`).** 2017 6B: at
+  period 15 every column is the same affine alphabet (c = 7p + b) with its
+  own shift, so Vigenere and the substitution climber both failed. The
+  columns are lined up by rotating their letter counts onto each other,
+  which leaves one substitution for the climber. Also covers Quagmire I.
+  2017 6B: `weak` at 9% -> `strong`, letter perfect.
 - Archive check, release runner settings (deep, 270 s), every archived
   chapter 1-8 of 2016-2018 and 2023-2025 plus chapters 9-10 of 2018 and
   2023-2025: the 2023-2025 rounds are all letter perfect; the misses above
   were found on the rest. Still not solved and honestly `weak`: 2016 8B (a
-  0/1/2 stream with 744 distinct codes), 2017 6B (polyalphabetic, word
-  lengths kept) and 2017 8B (not yet diagnosed).
+  0/1/2 stream with 744 distinct codes) and 2017 8B (polyalphabetic with no
+  period up to 30).
 
 ### Added
 

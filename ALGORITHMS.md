@@ -1075,6 +1075,28 @@ not attempted: `26^5 = 11,881,376` keys is not a search, it is a hang.
 - The combined score orders a shortlist. It is not a probability, and the
   solver deliberately tries several lengths regardless of it.
 
+## A substitution under a periodic shift (`aligned.py`)
+
+2017 6B reads as polyalphabetic (index of coincidence 0.042), but against its
+published decrypt every column at period 15 is the SAME substitution of the
+plaintext, an affine one (c = 7p + b), each with its own shift. Vigenere
+assumes the plain alphabet is in order; the substitution climber sees fifteen
+alphabets. Neither could read it.
+
+Three steps. The period is the smallest whose columns have an English index of
+coincidence (0.065 at 15 and 30 on 6B, about 0.049 elsewhere). Because every
+column is one alphabet moved along, column j's letter counts are column 0's
+rotated by the difference of their shifts, and that rotation maximises the
+dot product of the two count vectors; each column is then re-aligned against
+the sum of the others. Subtracting the shifts leaves one monoalphabetic
+substitution, and the existing climber reads it.
+
+Any plain alphabet works, so this is also the Quagmire I construction (keyed
+plain alphabet, straight cipher alphabet); a plain Vigenere is the case where
+the alphabet is in order. It refuses a text that is already one alphabet, and
+one with no period up to 30 whose columns read as English, before any work.
+2017 8B is refused that way.
+
 ## Beaufort and variant Beaufort (`beaufort.py`)
 
 ### Three rules, side by side
