@@ -40,15 +40,15 @@ class TestDetect(unittest.TestCase):
         words = sample_words(300)
         layout = bitplanes.detect(encode(words, seed=1))
         self.assertIsNotNone(layout)
-        self.assertEqual(layout.width, 5)
-        self.assertEqual(layout.end, "2")
-        self.assertEqual([len(w) for w in layout.words], [len(w) for w in words])
+        end, width, codes = layout
+        self.assertEqual((end, width), ("2", 5))
+        self.assertEqual([len(w) for w in codes], [len(w) for w in words])
 
     def test_any_mark_can_close_a_plane(self) -> None:
         words = sample_words(300)
         layout = bitplanes.detect(encode(words, seed=2, bits="12", end="0"))
         self.assertIsNotNone(layout)
-        self.assertEqual(layout.end, "0")
+        self.assertEqual(layout[0], "0")
 
     def test_refuses_random_ternary(self) -> None:
         rng = random.Random(5)
