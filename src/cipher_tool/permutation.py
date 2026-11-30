@@ -1,61 +1,10 @@
 """The permutation cipher: one fixed shuffle, applied to every block.
 
-The cipher
-----------
-Cut the plaintext into blocks of a fixed size and rearrange the letters
-inside each block the same way every time::
-
-    key BAEDC -> read order (1, 0, 4, 3, 2), block size 5
-
-        plaintext   I N F I L | T R A T I | N G T H E
-        read order  1 0 4 3 2 | 1 0 4 3 2 | 1 0 4 3 2
-        ciphertext  N I L I F | R T I T A | G N E H T
-
-Nothing but position changes, so the ciphertext has exactly the letter
-frequencies of the plaintext -- the tell every transposition leaves.
-
-Why it is not a columnar transposition
---------------------------------------
-It looks like one and it is not, and the difference is the whole reason this
-module exists. A columnar transposition writes the message into a grid and
-reads out one WHOLE COLUMN at a time, so the letter at plaintext position 3
-can end up thousands of places away. A permutation cipher never moves a
-letter out of its own block, so displacement is bounded by the block size.
-
-The toolkit could already break columnar, double columnar, rail fence and
-every route through a grid, and none of them can express this. MEASURED on
-the 2,142 letters of the 2018 National Cipher Challenge, challenge 6B: the
-columnar solver reached ``weak`` and the route/grid solver reached ``weak``,
-because no key either of them can write down describes the cipher. The
-message is a period-5 permutation under the key BAEDC and it decrypts to
-clean English -- "INFILTRATING THE DELIBERATIONS OF OUR ENEMIES IS A
-PRINCIPAL GOAL...". A whole family was missing, not a harder case of one
-that was present.
-
-The attack
-----------
-The search is the same shape as the columnar attack, and it deliberately
-reuses that code: take the letters at block offset ``a`` of every block as a
-"stripe", and score putting stripe ``y`` immediately after stripe ``x`` by
-summing ``log P(y[i] | x[i])`` down the blocks. If ``y`` really did follow
-``x`` in the plaintext, every one of those pairs is a real English bigram
-and the sum is far better than for any wrong pairing. That reduces the
-problem from "decrypt and score the whole message" to "score n by n numbers
-once, then rank permutations in n operations each", which is what makes an
-exhaustive sweep affordable.
-
-Two things are worth stating plainly because they are easy to get wrong:
-
-* The ragged last block is dropped when the statistics are built, and only
-  then. A partial block contributes at most a handful of pairs and would
-  need its own special case in every matrix; dropping it costs nothing and
-  keeps the arithmetic honest. It is still decrypted, because a reader wants
-  the whole message.
-
-* The identity permutation is never offered. It would "decrypt" any text to
-  itself and would therefore be the top-scoring candidate for every piece of
-  plain English ever pasted in, which is a confident answer to a question
-  nobody asked.
+Letters never leave their own block, which no columnar or route key can
+express (2018 6B: those solvers reached only `weak`). The attack scores how
+well each block offset follows each other one as English bigrams, then
+ranks orders: exhaustively for small blocks, by restarts and polishing for
+large ones. Method and measurements: ALGORITHMS.md, "The permutation cipher".
 """
 
 from __future__ import annotations
@@ -109,9 +58,7 @@ MIN_PERIOD = 2
 METHOD = "Block permutation"
 
 
-# ---------------------------------------------------------------------------
-# The cipher
-# ---------------------------------------------------------------------------
+# --- The cipher ---
 
 
 def _coerce_key(key: str | Sequence[int]) -> tuple[int, ...]:
@@ -198,9 +145,7 @@ def decrypt(text: str, key: str | Sequence[int]) -> str:
     return "".join(out)
 
 
-# ---------------------------------------------------------------------------
-# The attack
-# ---------------------------------------------------------------------------
+# --- The attack ---
 
 
 def _stripes(values: Sequence[int], period: int) -> list[list[int]]:

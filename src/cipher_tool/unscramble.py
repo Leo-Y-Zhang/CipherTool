@@ -1,47 +1,12 @@
 """Undo a block permutation hiding UNDER another cipher.
 
-The gap this closes
--------------------
-The toolkit could already solve a substitution, and could already solve a
-transposition. It could not solve one applied to the other. 2025 challenge 6A
-was exactly that -- a monoalphabetic substitution whose letters had then been
-shuffled in blocks of four -- and it survived the substitution solver at every
-effort level, correctly reported as ``weak`` for five minutes of search.
-
-Why it can be attacked without the key
---------------------------------------
-The trick is to score the ORDER of the letters with a statistic that does not
-care what the letters are called. Take the share of the text held by its ten
-commonest bigrams:
-
-* a substitution RELABELS letters, so it permutes the names of the bigrams and
-  leaves every count untouched -- the statistic does not move;
-* a transposition MOVES letters, so it destroys adjacency -- the statistic
-  collapses.
-
-So the statistic isolates the transposition, and the transposition can be
-stripped off **before** anything is known about the cipher underneath. That is
-what makes this cheap enough to run on every paste: the search is over block
-permutations only, never over keys.
-
-Measured on 2025 6A: 13.09% as received, 18.53% once the period-4 permutation
-``(0, 3, 2, 1)`` is undone, against 18.27% for 5B -- a confirmed monoalphabetic
-solve of comparable length. The un-permuted text then solves ``strong`` on the
-first try.
-
-The honesty rule this module exists to keep
--------------------------------------------
-**An exhaustive search over ``w!`` orders will ALWAYS find one that scores above
-average.** Reporting the best of 40,320 arrangements as a discovery is how a
-search manufactures a finding. So every width is scored against its OWN null
-control: the identical exhaustive search run over a SHUFFLE of the same
-letters. A width is only reported when it beats its control by
-``MINIMUM_GAP`` -- beating the raw text is explicitly not the bar.
-
-This was not theoretical. On the first pass over 6A an unkeyed columnar search
-returned width 3 as its best hit, "beating" the raw text -- and the shuffle
-control scored higher still. Without the control that would have been filed as
-the answer.
+A substitution relabels letters and leaves bigram counts alone; a
+transposition moves letters and destroys them. So the share of the text in
+its commonest bigrams finds the block order without knowing the
+substitution (2025 6A). Every width is judged against its own null control,
+the same search over a shuffle of the same letters, because the best of w!
+orders always beats average. Method and measurements: ALGORITHMS.md,
+"Undoing a block permutation under another cipher".
 """
 
 from __future__ import annotations

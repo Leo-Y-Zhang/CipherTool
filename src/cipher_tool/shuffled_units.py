@@ -1,21 +1,10 @@
 """Shuffled units: a mark code shuffled in fixed blocks after encoding.
 
-2024 challenge 10B wrote each letter as two units of three marks, every unit
-holding each of | / \\ once, then applied one shuffle to every block of 21
-marks. Three steps undo it:
-
-1. Period and units. Two marks that began in the same unit are never equal,
-   so at the right period each position has exactly two partners it always
-   differs from. Those trios are the units.
-2. Unit order. A letter is two adjacent units, so the pair of units that
-   really make a letter only ever shows about 25 of the 36 possible
-   combinations, whatever order the marks inside each unit are read in.
-   Every order of the units is scored by that count.
-3. Order inside each unit. With the units in place, a climb picks the
-   reading of each unit that leaves the fewest distinct letter codes (one
-   alphabet instead of several). What is left is a substitution.
-
-Only three-mark units, two to a letter, are handled.
+2024 10B: two three-mark units per letter (each unit holds | / \\ once), one
+shuffle applied to every block of 21 marks. Find the period and units, then
+the unit order, then the reading inside each unit; a substitution is left.
+Only three-mark units, two to a letter, are handled. Method: ALGORITHMS.md,
+"Shuffled mark codes".
 """
 
 from __future__ import annotations

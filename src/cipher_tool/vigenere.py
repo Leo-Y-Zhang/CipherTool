@@ -1,102 +1,10 @@
 """Vigenere cipher: encryption, decryption and its full cryptanalysis.
 
-The cipher
-----------
-A Vigenere cipher is a Caesar shift whose amount changes from letter to
-letter according to a short repeating keyword. Writing plaintext letters as
-numbers 0..25 and a key of length n as K_0..K_{n-1}:
-
-    C_i = (P_i + K_{i mod n}) mod 26
-    P_i = (C_i - K_{i mod n}) mod 26
-
-A key of ``AAAA...`` adds zero every time, so it is the identity: the
-"ciphertext" is the plaintext. That is worth remembering, because it is what a
-buggy key-cleaning routine silently produces, and any solver that returns an
-all-A key is telling you the text was never enciphered this way.
-
-Why it resists naive frequency analysis
----------------------------------------
-Under a single alphabet, E stays the commonest letter and the whole text can
-be read off a frequency table. Under a key of length n, a plaintext E becomes
-one of n different ciphertext letters depending on where it falls, so the
-single-letter distribution is smeared out. The Index of Coincidence -- the
-probability that two letters drawn at random from the text are equal -- drops
-from the English value of about 0.0667 towards the flat-random 1/26 = 0.0385:
-
-    IC(n) ~= (1/n) * ((N - n)/(N - 1)) * 0.0667
-             + ((n - 1)/n) * (N/(N - 1)) * 0.0385
-
-for a text of N letters. That formula is the reason a long key looks almost
-like random letters, and it is also the reason the *key length* is the whole
-game. The moment n is known, the cipher collapses: take every nth letter and
-you have n independent Caesar shifts, each of which is trivial.
-
-So the attack is in two stages: find n, then solve n Caesars.
-
-Stage 1: three independent ways to find n
------------------------------------------
-Each is a different kind of evidence, and they fail in different ways, which
-is exactly why this module reports all three instead of picking one.
-
-1. **Kasiski examination** (:func:`kasiski_analysis`). If a repeated piece of
-   plaintext happens to line up with the same part of the key, it enciphers to
-   the same ciphertext. The gap between two such ciphertext repeats is then a
-   multiple of n. Collect the gaps, factorise them, and n is the factor that
-   keeps turning up. Kasiski is *structural* evidence -- it does not care about
-   English letter frequencies at all -- but it needs the text to be long
-   enough to contain lucky repeats, and short coincidental repeats add noise.
-
-2. **Index of Coincidence by period** (:func:`ic_analysis`). Split the text
-   into p columns, column i holding every letter enciphered by key position i.
-   If p = n each column is a pure Caesar shift of English, and a Caesar shift
-   does not change IC, so each column reads about 0.0667. If p is wrong the
-   columns are mixtures and read near 0.0385. This is *statistical* evidence:
-   it needs perhaps twenty letters per column before it means anything, so it
-   goes blind on long periods over short texts.
-
-3. **Column chi-squared fit** (:func:`column_fit_analysis`). For each period
-   p, take each column and try all 26 possible key letters, scoring each with
-   chi-squared against English letter frequencies; keep the best. A period
-   where *every* column has some shift that fits English well is a far better
-   bet than one where three columns fit and two do not, because a genuine key
-   length must explain the whole text, not part of it. Raw chi-squared per
-   letter grows as columns get shorter, which would quietly favour short
-   periods, so each column is also scored as a *ratio* of its best shift to
-   the average over all 26 shifts. For a real Caesar column one shift is far
-   better than the rest and the ratio is small; for a mixed column every shift
-   is equally bad and the ratio approaches 1. The ratio is what the ranking
-   uses, and the worst column's ratio is reported separately so that "all
-   columns fit" can be told apart from "most columns fit".
-
-:func:`estimate_key_lengths` combines all three into one ranked table. Any
-multiple of a good period is itself a good period -- if 4 works then 8, 12 and
-16 must also work, since each of their columns is a subset of a column that
-already fits -- so a multiple whose evidence is no better than its divisor's
-is marked as demoted rather than presented as a separate discovery.
-
-Stage 2: recovering the key
----------------------------
-:func:`solve_key_for_length` splits the text into n columns and picks each
-column's best Caesar shift by chi-squared. On a long text that is usually
-right outright. On a short one, a column of 15 letters simply does not have
-enough evidence and chi-squared picks a near-miss.
-
-:func:`refine_key` fixes that. It walks the key one position at a time, tries
-all 26 letters there, and keeps whatever maximises the n-gram score of the
-*whole decrypted text*. This works because chi-squared judges a column using
-only its own 26 letter counts, whereas the n-gram model judges the plaintext
-using the letters either side of each position -- letters that live in
-*different* columns. That cross-column information is invisible to the
-per-column test, and it is what distinguishes a real key letter from one that
-happens to give a plausible-looking frequency profile. It is a hill climb, so
-it can stop at a local maximum, and the cost is only 26n decryptions per pass
-rather than the 26^n of a full search.
-
-For very short keys a full search is affordable, and :func:`brute_force_length`
-does it: 26 keys at n=1, 676 at n=2, 17,576 at n=3.
-
-Nothing in this module talks to the network, and no third-party solver was
-consulted; the algorithms above are implemented here from their mathematics.
+C_i = (P_i + K_{i mod n}) mod 26. The key length comes from the index of
+coincidence and Kasiski repeats; each column is then a Caesar shift found by
+chi-squared and refined on the English score. An all-A key is the identity:
+a solver returning one is saying the text was never enciphered this way.
+Method and measurements: ALGORITHMS.md, "Vigenere".
 """
 
 from __future__ import annotations
@@ -200,9 +108,7 @@ MAXIMUM_BRUTE_FORCE_LENGTH = 4
 _QUADGRAM_CONTEXT = ALPHABET_SIZE**3  # 17576, the sliding-window modulus
 
 
-# ---------------------------------------------------------------------------
-# Input handling
-# ---------------------------------------------------------------------------
+# --- Input handling ---
 
 
 def _letters_of(source: str | NormalizedText) -> str:
@@ -234,9 +140,7 @@ def _key_values(key: str) -> list[int]:
     return to_numbers(cleaned)
 
 
-# ---------------------------------------------------------------------------
-# Encryption and decryption
-# ---------------------------------------------------------------------------
+# --- Encryption and decryption ---
 
 
 def encrypt(text: str, key: str) -> str:
@@ -301,9 +205,7 @@ def render_tabula_recta() -> str:
     return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
-# Column fitting: one Caesar shift at a time
-# ---------------------------------------------------------------------------
+# --- Column fitting: one Caesar shift at a time ---
 
 
 def column_shift_fits(column: str) -> list[float]:
@@ -357,9 +259,7 @@ def best_shift_for_column(column: str) -> tuple[int, float, float]:
     return best, fits[best], average
 
 
-# ---------------------------------------------------------------------------
-# Method 1: Kasiski examination
-# ---------------------------------------------------------------------------
+# --- Method 1: Kasiski examination ---
 
 
 @dataclass(frozen=True)
@@ -526,9 +426,7 @@ def kasiski_analysis(
     )
 
 
-# ---------------------------------------------------------------------------
-# Method 2: Index of Coincidence by period
-# ---------------------------------------------------------------------------
+# --- Method 2: Index of Coincidence by period ---
 
 
 @dataclass(frozen=True)
@@ -596,9 +494,7 @@ def ic_analysis(
     return rows
 
 
-# ---------------------------------------------------------------------------
-# Method 3: chi-squared column fit
-# ---------------------------------------------------------------------------
+# --- Method 3: chi-squared column fit ---
 
 
 @dataclass(frozen=True)
@@ -716,9 +612,7 @@ def column_fit_analysis(
     return rows
 
 
-# ---------------------------------------------------------------------------
-# The combined key-length shortlist
-# ---------------------------------------------------------------------------
+# --- The combined key-length shortlist ---
 
 
 @dataclass
@@ -927,9 +821,7 @@ def describe_key_lengths(evidence: Sequence[KeyLengthEvidence]) -> str:
     return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
-# Key recovery
-# ---------------------------------------------------------------------------
+# --- Key recovery ---
 
 
 def _decrypt_values(values: Sequence[int], key_values: Sequence[int]) -> list[int]:
@@ -1108,9 +1000,7 @@ def refine_key(
     )
 
 
-# ---------------------------------------------------------------------------
-# Exhaustive search for short keys
-# ---------------------------------------------------------------------------
+# --- Exhaustive search for short keys ---
 
 
 @dataclass(frozen=True)
@@ -1230,9 +1120,7 @@ def brute_force_length(
     )
 
 
-# ---------------------------------------------------------------------------
-# The solver
-# ---------------------------------------------------------------------------
+# --- The solver ---
 
 
 def _out_of_time(deadline: float | None) -> bool:

@@ -1,98 +1,10 @@
 """Bifid: fractionating a letter into two coordinates and scattering them.
 
-Delastelle's Bifid (1901) is where the Polybius square of ``polybius.py``
-stops being a curiosity and becomes a real cipher. The square turns each
-letter into two coordinates; Bifid then *separates* those coordinates and
-recombines them out of step, so that every ciphertext letter is built from
-pieces of two different plaintext letters. That is the whole idea, and it is
-why single-letter frequency analysis fails against it: the letter E no longer
-maps to anything, because half of E has gone one way and half the other.
-
-How encryption works
---------------------
-Write the coordinates of each letter as a *column* underneath it, then read
-the top row, then the bottom row, then re-pair the combined stream.
-
-Worked example, using the standard square (I and J share a cell)::
-
-        1  2  3  4  5
-     1  A  B  C  D  E
-     2  F  G  H  I  K
-     3  L  M  N  O  P
-     4  Q  R  S  T  U
-     5  V  W  X  Y  Z
-
-Take the plaintext ATTACK::
-
-     plaintext   A  T  T  A  C  K
-     row         1  4  4  1  1  2
-     column      1  4  4  1  3  5
-
-Read the row line first and the column line after it, as one stream::
-
-     1 4 4 1 1 2   1 4 4 1 3 5
-
-then cut that stream into pairs and read each pair as a coordinate::
-
-     (1,4) (4,1) (1,2) (1,4) (4,1) (3,5)
-       D     Q     B     D     Q     P
-
-so ATTACK enciphers to DQBDQP. Notice what happened to the third ciphertext
-letter B. Its pair is taken from positions 5 and 6 of the combined stream,
-and for a six-letter message positions 1 to 6 are the whole *row* line. So
-B's row coordinate is the row of the FIFTH plaintext letter (C), and B's
-column coordinate is the row of the SIXTH (K). Neither of B's coordinates
-has anything to do with the third plaintext letter, and neither comes from
-the column line at all.
-
-That is the general pattern for a block of even length: the first half of
-the ciphertext is built entirely out of plaintext rows, and the second half
-entirely out of plaintext columns. Each ciphertext letter still draws its
-two coordinates from two different plaintext letters, which is exactly the
-fractionation a monoalphabetic attack cannot follow.
-
-Decryption reverses the read: write the coordinates of the ciphertext letters
-in pairs, run them out as one stream of 2n numbers, cut the stream in half,
-and the first half is the rows of the plaintext while the second half is its
-columns.
-
-The period
-----------
-Applied to a whole message, the fractionation spreads each letter's halves
-arbitrarily far apart, which is strong but awkward to do by hand and, more
-importantly, means a single transmission error destroys everything after it.
-The practical variant -- and the one that turns up in competitions -- breaks
-the message into blocks of a fixed *period* and fractionates each block
-independently. ``period=5`` was Delastelle's own recommendation.
-
-A short final block is not a special case: the arithmetic above only ever
-refers to the length of the block it is working on, so a ragged tail of three
-letters fractionates exactly like a block of three. There is no padding, and
-the ciphertext is always the same length as the plaintext.
-
-``period=1`` is worth knowing about: a block of one letter has stream
-``[row, column]``, which re-pairs to ``(row, column)`` -- the same letter. So
-period 1 is the identity, and when the solver reports it as the best answer
-it is telling you the text was not fractionated at all.
-
-The attack
-----------
-The period is small and the square is usually keyed by a word, so the search
-space that matters is (period) x (candidate squares). :func:`solve` decrypts
-under every period from 1 to ``max_period``, plus whole-message
-fractionation, using the standard squares and any keyed square the operator
-supplies through ``keywords``, and ranks the results by English score. Every
-period tested is reported in the diagnostics.
-
-:func:`solve` does not *search* for an unknown square: it tries the squares it
-is handed and no others, so against a keyed grid with no keyword available
-every period scores as noise. The honest reading of that output is "the square
-is not one of these", not "the text is not Bifid" -- and it was a real hole,
-because a competition does not hand over the keyword.
-
-:func:`solve_unknown_square` closes it by hill-climbing the grid itself, the
-same way ``playfair.py`` already climbs its own. See that function for what
-the search does and does not promise.
+Delastelle (1901): each letter becomes its row and column in a 5x5 square;
+within each period the rows are written out, then the columns, and the
+stream is re-paired into letters. Every ciphertext letter mixes halves of two
+plaintext letters, so single-letter frequencies say nothing. Method and
+measurements: ALGORITHMS.md, "Bifid".
 """
 
 from __future__ import annotations
@@ -219,9 +131,7 @@ def decrypt(
     return "".join(out)
 
 
-# ---------------------------------------------------------------------------
-# Attack
-# ---------------------------------------------------------------------------
+# --- Attack ---
 
 
 def default_squares(keywords: Sequence[str] = ()) -> list[PolybiusSquare]:
@@ -388,9 +298,7 @@ def solve(
     return CandidateSet(candidates.top(top))
 
 
-# ---------------------------------------------------------------------------
-# Searching for an unknown square
-# ---------------------------------------------------------------------------
+# --- Searching for an unknown square ---
 
 #: The twenty-five cells of a 5x5 square, with J folded into I as usual.
 SQUARE_ALPHABET = "ABCDEFGHIKLMNOPQRSTUVWXYZ"

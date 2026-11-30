@@ -1,109 +1,13 @@
 """Playfair: the digraphic substitution cipher, and a hill-climbing attack.
 
-The cipher
-----------
-Playfair encrypts *pairs* of letters using a keyed 5x5 square. Twenty-five of
-the twenty-six letters are written into the square, keyword first with repeats
-removed and then the rest of the alphabet in order; the twenty-sixth letter is
-left out, classically by merging I and J (some sources drop Q instead).
-
-The plaintext is cut into digraphs, and each digraph is replaced by looking at
-the rectangle its two letters make in the square:
-
-* same ROW      -- take the letter to the right of each, wrapping round;
-* same COLUMN   -- take the letter below each, wrapping round;
-* otherwise     -- each letter is replaced by the one in its own row and the
-                   other letter's column (the two opposite corners of the
-                   rectangle the pair defines).
-
-Doubled letters break the rules: both letters of ``LL`` are the same cell, so
-"same row" and "same column" are both true at once and the two rules give
-different answers. The cipher is simply undefined there, so a filler is pushed
-between the pair, and an odd final letter is padded with the same filler.
-
-Why it is stronger than a monoalphabetic cipher
------------------------------------------------
-The unit of encryption is the digraph, so the effective alphabet has 26 x 26 =
-676 symbols rather than 26. Single-letter frequency analysis is therefore
-useless: E is not enciphered as one fixed letter, it is enciphered differently
-depending on what stands next to it. The index of coincidence of Playfair
-ciphertext falls between English and random, because the flat-ish digraph
-distribution washes out the single-letter peaks.
-
-What Playfair cannot hide
--------------------------
-* The ciphertext always has an EVEN number of letters.
-* The omitted letter (classically J) never appears. This cuts both ways: a J
-  in the ciphertext is proof that the square did *not* merge I/J, which is
-  usable evidence rather than bad input, so :func:`solve` reads it and moves
-  to the other standard omission instead of refusing to start.
-* No digraph is ever a doubled letter: the rules always send two distinct
-  letters to two distinct letters, and the preparation step guarantees no pair
-  starts out doubled. So ``...LL...`` at an even offset is proof that a text is
-  not Playfair ciphertext (or that the transcription slipped by one letter).
-* No letter ever encrypts to itself: every rule moves to a different cell of
-  the row, the column or the rectangle.
-* Reversing a digraph reverses its ciphertext. If ``AB`` enciphers to ``XY``
-  then ``BA`` enciphers to ``YX``, under all three rules.
-
-:func:`validate_ciphertext` reports all of these, so the operator sees a clear
-explanation instead of a traceback.
-
-The attack
-----------
-There are 25! = 15,511,210,043,330,985,984,000,000 squares, so nothing is
-brute-forced here. The interesting thing about this particular search space,
-measured on this machine with this toolkit's own scorer, is that it is *not*
-the gentle hill the phrase "hill climbing" suggests:
-
-* Steepest ascent from a random square, trying all 300 letter swaps and taking
-  every improvement, runs out of improvements after two or three sweeps at
-  around -2.1 per letter. True English scores -0.84 per letter here and a
-  random square scores -2.67, so the climb stops most of the way down.
-* The gradient exists only near the answer, but there it is strong: take the
-  true square, apply ten random transpositions to it, and the same steepest
-  ascent puts it back *exactly*, every time.
-
-So the search is not a climb, it is a hunt for the basin -- and once inside,
-the climb is trivial. That is what simulated annealing is for. A move that
-costs ``delta`` (a difference of log10 probabilities, so negative) is accepted
-with probability
-
-    P(accept) = exp(delta / T)
-
-and ``T`` cools linearly to zero across the run: at high T the walk is nearly
-random, at T = 0 it is strict hill climbing, and in between it can cross
-valleys shallower than T. The temperature has to be on the scale of the score
-differences it is judging, which grow with the length of the message, so it is
-quoted per digraph and multiplied up.
-
-Two further design choices, both measured rather than assumed:
-
-* The annealing is scored with a *digraph* model, not the package's order-3
-  model, and the polish afterwards uses the order-3 model. See
-  :func:`_digraph_model` for the measurements behind that.
-* The move set includes whole-row and whole-column swaps and mirrors, because
-  a square that is correct "up to a row swap" is five transpositions from the
-  truth with every intermediate square far worse. Single-letter swaps alone
-  cannot cross that valley.
-
-HONESTY ABOUT THIS ATTACK
--------------------------
-Playfair hill climbing needs a lot of ciphertext. Below roughly 200 letters it
-usually fails outright, and the top candidate it returns will be confident
-nonsense. Around 300 letters it works often; by 500 it is reliable given a few
-restarts -- one restart of the default length recovered a 520-letter message
-about half the time, which is why the default is to run several. Every
-candidate records the ciphertext length and an outlook string in its
-diagnostics so the operator can see whether the attack ever stood a chance.
-
-One further caution built into the diagnostics: cyclically rotating all rows,
-or all columns, of a Playfair square leaves the cipher completely unchanged
-(the rules only ever use "same row", "same column" and relative offsets modulo
-five). Every square therefore has 25 equivalent forms, and a recovered square
-is expected to be a rotation of the original rather than the original itself.
-:func:`canonical_square` rotates a square into a standard position so that two
-squares can be compared honestly.
+Pairs of letters are enciphered on a keyed 5x5 square (same row: right; same
+column: down; otherwise: opposite corners), with a filler between doubled
+letters and after an odd final letter. The square cannot be brute-forced, so
+it is hill-climbed from random starts. The climb needs a lot of text: below
+about 200 letters it usually fails and still ranks nonsense first; by 500 it
+is reliable with a few restarts. Every candidate records the length and an
+outlook so you can see whether it stood a chance. Method and measurements:
+ALGORITHMS.md, "Playfair" and "The Playfair same-column variant".
 """
 
 from __future__ import annotations
@@ -229,9 +133,7 @@ DEFAULT_ITERATIONS = 150000
 DEFAULT_TEMPERATURE_PER_DIGRAPH = 0.030
 
 
-# ---------------------------------------------------------------------------
-# The square
-# ---------------------------------------------------------------------------
+# --- The square ---
 
 
 @dataclass(frozen=True)
@@ -456,9 +358,7 @@ def as_square(
     )
 
 
-# ---------------------------------------------------------------------------
-# Equivalent squares
-# ---------------------------------------------------------------------------
+# --- Equivalent squares ---
 
 
 def rotate_square(
@@ -510,9 +410,7 @@ def canonical_square(
     return rotate_square(square, rows=row, columns=column)
 
 
-# ---------------------------------------------------------------------------
-# Digraph preparation
-# ---------------------------------------------------------------------------
+# --- Digraph preparation ---
 
 
 def check_filler(
@@ -646,9 +544,7 @@ def prepare_text(
     )
 
 
-# ---------------------------------------------------------------------------
-# Validation
-# ---------------------------------------------------------------------------
+# --- Validation ---
 
 
 def _usable_omissions(letters: str, current: str) -> list[str]:
@@ -763,9 +659,7 @@ def validate_ciphertext(text: str, square: PlayfairSquare) -> list[str]:
     return problems
 
 
-# ---------------------------------------------------------------------------
-# Encryption and decryption
-# ---------------------------------------------------------------------------
+# --- Encryption and decryption ---
 
 
 #: The ordinary same-column rule: a pair sharing a column moves DOWN the
@@ -782,8 +676,6 @@ COLUMN_RULE_DOWN = "down"
 #: square was exactly right; one rule out of three was not. Under this rule the
 #: same square returns all 1,502 letters of the published plaintext.
 COLUMN_RULE_SIDEWAYS = "sideways"
-
-COLUMN_RULES = (COLUMN_RULE_DOWN, COLUMN_RULE_SIDEWAYS)
 
 #: How a reading made under the variant rule is named.
 VARIANT_METHOD = "Playfair (same-column rule reversed)"
@@ -898,9 +790,7 @@ def decrypt(
     return "".join(out)
 
 
-# ---------------------------------------------------------------------------
-# The search: fitness functions
-# ---------------------------------------------------------------------------
+# --- The search: fitness functions ---
 
 
 def _encode_pairs(letters: str) -> list[tuple[int, int]]:
@@ -1062,9 +952,7 @@ def _decrypt_values(
     return plain
 
 
-# ---------------------------------------------------------------------------
-# The search: moves
-# ---------------------------------------------------------------------------
+# --- The search: moves ---
 
 
 def _swap_rows(square: list[int], first: int, second: int) -> list[int]:
@@ -1162,9 +1050,7 @@ def _modify(square: list[int], rng: random.Random) -> list[int]:
     return list(reversed(square))
 
 
-# ---------------------------------------------------------------------------
-# The search: annealing, then polishing
-# ---------------------------------------------------------------------------
+# --- The search: annealing, then polishing ---
 
 
 @dataclass
@@ -1308,9 +1194,7 @@ def _search(
             break
 
 
-# ---------------------------------------------------------------------------
-# solve
-# ---------------------------------------------------------------------------
+# --- solve ---
 
 
 def _trimmed(results: CandidateSet, top: int) -> CandidateSet:

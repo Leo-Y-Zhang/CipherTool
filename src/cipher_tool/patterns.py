@@ -1,29 +1,11 @@
 """Word pattern signatures for monoalphabetic analysis.
 
-A *pattern signature* records the shape of repeated letters in a word while
-throwing away the letters themselves:
-
-    HELLO   -> 0-1-2-2-3
-    PEOPLE  -> 0-1-2-0-3-1
-    ATTACK  -> 0-1-1-0-2-3
-
-Why this works
---------------
-A monoalphabetic substitution replaces each letter consistently, so it cannot
-change the *shape* of a word. Whatever ``HELLO`` becomes, it is still five
-letters with the third and fourth identical and every other letter distinct.
-So if we know a ciphertext token is a whole plaintext word, the plaintext must
-be an English word with the same signature. That usually cuts the candidate
-list from thousands of words to a handful, and each surviving word supplies a
-set of letter equations we can test for consistency.
-
-Important caveat, enforced by the CLI
--------------------------------------
-This only helps when the ciphertext genuinely preserves word divisions. The
-National Cipher Challenge normally publishes ciphertext in five-letter groups,
-where the spacing means nothing. Every entry point here therefore takes the
-candidate words explicitly; nothing in this module ever splits ciphertext on
-whitespace by itself.
+A signature keeps the shape of repeated letters and drops the letters
+(HELLO -> 0-1-2-2-3), which a substitution cannot change, so a cipher word
+can only be an English word with the same signature. Only valid when the
+ciphertext keeps real word divisions: every entry point takes the words
+explicitly and nothing here splits ciphertext on whitespace. Method:
+ALGORITHMS.md, "Pattern signatures".
 """
 
 from __future__ import annotations
@@ -122,14 +104,8 @@ class PatternIndex:
         found = self._by_signature.get(pattern_signature(cleaned), [])
         return found[:limit] if limit else list(found)
 
-    def signature_counts(self) -> dict[str, int]:
-        """How many words share each signature (diagnostics/reporting)."""
-        return {sig: len(words) for sig, words in self._by_signature.items()}
 
-
-# ---------------------------------------------------------------------------
-# Turning a pattern match into letter equations
-# ---------------------------------------------------------------------------
+# --- Turning a pattern match into letter equations ---
 
 
 @dataclass(frozen=True)

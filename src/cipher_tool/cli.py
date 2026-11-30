@@ -79,9 +79,7 @@ from .statistics import analyse, render_report
 PROGRAM = "cipher_tool"
 
 
-# ---------------------------------------------------------------------------
-# Input and output
-# ---------------------------------------------------------------------------
+# --- Input and output ---
 
 
 class InputError(Exception):
@@ -219,9 +217,7 @@ def single_candidate(
     return CandidateSet([candidate])
 
 
-# ---------------------------------------------------------------------------
-# Shared argument groups
-# ---------------------------------------------------------------------------
+# --- Shared argument groups ---
 
 
 def positive_count(value: str) -> int:
@@ -299,9 +295,7 @@ def add_search_arguments(parser: argparse.ArgumentParser) -> None:
                         help="stop searching after this many seconds")
 
 
-# ---------------------------------------------------------------------------
-# Commands
-# ---------------------------------------------------------------------------
+# --- Commands ---
 
 
 def command_show(args: argparse.Namespace) -> int:
@@ -1154,9 +1148,7 @@ def command_paste(args: argparse.Namespace) -> int:
     return run_paste_session(args)
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+# --- Helpers ---
 
 
 def _shift_label(shift: int) -> str:
@@ -1226,9 +1218,7 @@ def _parse_matrix(text: str) -> list[list[int]]:
     return [numbers[row * size:(row + 1) * size] for row in range(size)]
 
 
-# ---------------------------------------------------------------------------
-# Interactive shell
-# ---------------------------------------------------------------------------
+# --- Interactive shell ---
 
 SHELL_HELP = """
 Interactive commands
@@ -2436,9 +2426,7 @@ def _split_arguments(text: str) -> list[str]:
     return tokens
 
 
-# ---------------------------------------------------------------------------
-# Parser
-# ---------------------------------------------------------------------------
+# --- Parser ---
 
 
 def build_parser() -> argparse.ArgumentParser:

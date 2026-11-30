@@ -1,86 +1,11 @@
 """Encodings: hexadecimal, binary, decimal ASCII, Base64 and Morse.
 
-    NOTHING IN THIS MODULE IS ENCRYPTION.
-
-Every format here is a *reversible representation* of text. There is no key,
-there is no secret, and anybody who recognises the format can read the
-message. A puzzle that arrives as ``48 45 4C 4C 4F`` has not been encrypted;
-it has been written down in a different notation. That is why this module has
-no ``encrypt``/``decrypt`` pair: it offers ``encode_*``/``decode_*``, and every
-result it hands back is labelled so that a reader cannot mistake "decoded" for
-"broken".
-
-Why the toolkit needs it anyway
--------------------------------
-Competition ciphertext is frequently wrapped in one of these notations, either
-as the first layer of a multi-stage puzzle or simply as the way the text was
-transcribed. Recognising the wrapper and peeling it off is the step before the
-cryptanalysis starts.
-
-The detection problem, and why it is a real problem
----------------------------------------------------
-Detection is where a tool like this can do genuine damage, because these
-notations overlap with ordinary text:
-
-* Every letter of ``DEFACEDBEEF`` is a hexadecimal digit.
-* Every letter of an uppercase English ciphertext is a Base64 character.
-* ``01001000`` is a valid Base64 string, a valid hexadecimal string and a
-  valid decimal number as well as being valid binary.
-
-So "this text *could* be parsed as X" is worth nothing. Guessing wrongly here
-is worse than not guessing: it invites the reader to throw away real
-ciphertext and analyse rubbish. The rule this module follows is therefore:
-
-    A format is only reported when the text could not plausibly be anything
-    else, and the strongest evidence for that is what the decode *produces*.
-
-Concretely, every detector must clear all of these before it says a word:
-
-1. **Alphabet.** Not one character outside the format's alphabet, once
-   layout (spaces, ``:``/``-`` separators, ``0x`` prefixes, line breaks) has
-   been removed.
-2. **Shape.** The length has to be consistent with the format: an even number
-   of hexadecimal digits, a multiple of 7 or 8 binary digits, a multiple of
-   four Base64 characters, and so on. Half the false positives die here,
-   because arbitrary text has an arbitrary length.
-3. **Product.** The decode must produce mostly printable ASCII. This is the
-   test that does the real work. Twelve arbitrary bytes are all printable
-   with probability of roughly (95/256)^12, which is about one in a hundred
-   thousand, and the odds collapse further with every extra byte. Text that
-   merely *looks* like hexadecimal decodes to high-bit noise and is rejected.
-
-Base64 gets one extra requirement, because its alphabet contains the whole
-Latin alphabet and so overlaps plain ciphertext completely: the text must
-contain a lowercase letter, a digit, ``+``, ``/`` or ``=``. Real Base64 of six
-or more bytes of text essentially always does; an uppercase-only ciphertext
-never does. The cost of that rule is stated under "Known limitations" below.
-
-Confidence is deliberately only two-valued, ``"possible"`` and ``"likely"``.
-There is no "certain": a short input can satisfy every test above by accident,
-and the module says so rather than pretending otherwise.
-
-Known limitations, stated rather than hidden
---------------------------------------------
-* Base64 whose original text is drawn only from the uppercase alphabet is not
-  detected (see the extra rule above). ``decode_base64`` still decodes it when
-  asked directly.
-* URL-safe Base64 (``-`` and ``_`` instead of ``+`` and ``/``) is not decoded;
-  those two characters are treated as layout separators elsewhere in the
-  module and the ambiguity is not worth the false positives.
-* A list of numbers that all lie in 1..26 is far more likely to be A1Z26
-  letter numbering than decimal ASCII. Such a text decodes to control
-  characters, so requirement 3 rejects it and no guess is made. This module
-  does not implement A1Z26.
-* Decoded bytes that are not printable ASCII are shown as ``?``. The decoded
-  string is for reading, not for round-tripping binary data.
-
-Base64 and the competition rules
---------------------------------
-The Base64 helpers call the standard library's :mod:`base64` module. That is
-part of Python itself, not a third-party package and not a deciphering tool:
-Base64 is a transport notation defined in RFC 4648, and decoding it is no more
-cryptanalysis than reading a number written in hexadecimal. Every actual
-cryptanalytic algorithm in this toolkit is written from scratch.
+NOTHING IN THIS MODULE IS ENCRYPTION. Each format is a reversible notation
+with no key, so this module offers ``encode_*``/``decode_*`` (never
+encrypt/decrypt) and labels every result as decoded, not broken.
+Competition texts often arrive wrapped in one of these, so ``identify`` and
+the decoders are the first layer to peel. Method: ALGORITHMS.md,
+"Hexadecimal" to "Identification: what `identify` demands before it speaks".
 """
 
 from __future__ import annotations
@@ -160,9 +85,7 @@ MIN_MORSE_TOKENS = 3
 #: a stricter standard (see the module docstring) and requires all of them.
 MIN_PRINTABLE_RATIO = 0.9
 
-# ---------------------------------------------------------------------------
-# Byte helpers
-# ---------------------------------------------------------------------------
+# --- Byte helpers ---
 
 #: Printable ASCII plus tab, newline and carriage return.
 _PRINTABLE_BYTES = frozenset(range(32, 127)) | {9, 10, 13}
@@ -234,9 +157,7 @@ def _confidence_for(data: bytes) -> str:
     return "possible"
 
 
-# ---------------------------------------------------------------------------
-# Guesses
-# ---------------------------------------------------------------------------
+# --- Guesses ---
 
 
 @dataclass(frozen=True)
@@ -275,9 +196,7 @@ class EncodingGuess:
         )
 
 
-# ---------------------------------------------------------------------------
-# Hexadecimal
-# ---------------------------------------------------------------------------
+# --- Hexadecimal ---
 
 #: Layout characters that a transcription may put between hexadecimal bytes.
 _SEPARATORS = re.compile(r"[\s,:;|_-]+")
@@ -365,9 +284,7 @@ def is_hex(text: str) -> bool:
     return _examine_hex(text) is not None
 
 
-# ---------------------------------------------------------------------------
-# Binary
-# ---------------------------------------------------------------------------
+# --- Binary ---
 
 
 def _binary_tokens(text: str) -> list[str]:
@@ -496,9 +413,7 @@ def is_binary(text: str) -> bool:
     return _examine_binary(text) is not None
 
 
-# ---------------------------------------------------------------------------
-# Decimal ASCII
-# ---------------------------------------------------------------------------
+# --- Decimal ASCII ---
 
 _NUMBER_SPLIT = re.compile(r"[\s,;|]+")
 
@@ -836,9 +751,7 @@ def is_morse(text: str) -> bool:
     return _examine_morse(text) is not None
 
 
-# ---------------------------------------------------------------------------
-# Identification
-# ---------------------------------------------------------------------------
+# --- Identification ---
 
 _CONFIDENCE_RANK = {"likely": 0, "possible": 1}
 
@@ -876,9 +789,7 @@ def identify(text: str) -> list[EncodingGuess]:
     return found
 
 
-# ---------------------------------------------------------------------------
-# Solver
-# ---------------------------------------------------------------------------
+# --- Solver ---
 
 
 def solve(

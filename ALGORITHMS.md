@@ -224,6 +224,72 @@ distinct word in our own corpus: about 3,900 words. Single letters other than
 `A` and `I` are excluded, since otherwise every possible text would be fully
 covered.
 
+## Readable output (`readable.py`)
+
+A decryption comes back as one unbroken run of capitals, because the cipher
+destroyed the spaces and the punctuation and English's own casing along with
+them::
+
+    TIMBE RANDB RUSHW OODSO MEFOU RHUND REDYA RDSDO WNSTR EAMWH ERETH EBANK
+
+Those five-letter groups are the *ciphertext's* layout, not the message's, and
+reproducing them makes a perfect decryption look like a failed one. This module
+puts back the two things that can be put back honestly -- word spacing and
+sentence case -- and refuses to invent the rest.
+
+### What is restored, and why only this
+
+**Spacing** comes from `EnglishScorer.segment`,
+which is a guess and says so. It is gated: below
+`SEGMENTATION_THRESHOLD` of letters falling inside known words the split
+invents breaks that are not there, and a wrong split misleads more than an
+unbroken run does, because the reader blames the decryption rather than the
+lexicon.
+
+**Case** is restored in exactly two places, and both are guaranteed by English
+rather than guessed:
+
+* the first letter of the message;
+* the standalone pronoun ``I`` -- the only single letter that is always
+  capitalised. Measured on held-out corpus prose: **146 of 146 correct**.
+
+Everything else is lowercased. That is a deliberate refusal, and two more
+ambitious schemes were built and measured before settling on it. Both were far
+worse than doing nothing:
+
+1. **A learned list of proper nouns**, mined from the corpora -- a word is a
+   name if it appears capitalised mid-sentence and rarely otherwise. Held out
+   one corpus file at a time: precision 0.92 but **recall 0.14**. It can only
+   capitalise names it has already met, and a real message's names are new
+   ones. Eighty-six per cent of names would still come out lowercase, so the
+   handful that did get capitals would look arbitrary rather than correct.
+
+2. **Treating any word the lexicon cannot explain as a name.** This is the
+   signal the toolkit already has, and it is the more tempting idea. Held out
+   the same way: recall 0.67 but **precision 0.13 -- 1,197 wrong capitals for
+   172 right ones**. The failures are ordinary words the lexicon happens to
+   lack: ``Mare``, ``Enclosed``, ``Berth``, ``Grateful``, ``Regret``. A
+   capitalised ``Mare`` in the middle of a sentence reads as a broken
+   decryption; a lowercase ``mira salt`` reads as the tool declining to guess.
+   Refusing is the cheaper error.
+
+**Sentence boundaries are not restored at all.** Without punctuation there is
+nothing to find them with, and the obvious model -- naive Bayes over which word
+ends a sentence and which word starts the next -- was measured across all six
+corpus files at **precision 0.06 to 0.21 and recall 0.02 to 0.09**. It would
+scatter capitals into the middles of sentences while missing nineteen
+boundaries in twenty. So the reading is one continuous lowercase run with a
+single capital at the front, which is what the evidence supports.
+
+### The invariant
+
+A reading adds spaces and changes case. It does nothing else. Strip the spaces
+out and upper-case what is left and you get the plaintext back, letter for
+letter -- `tests.test_readable.TestLettersSurvive` pins that on
+ordinary English, on text the lexicon cannot explain, and on the mixture. The
+letters are what the decryption produced; the spacing and the capitals are this
+module's opinion, and anything shown to a person must say which is which.
+
 ## Statistics (`statistics.py`)
 
 ### Index of Coincidence
@@ -438,6 +504,41 @@ one side and well clear of every observed collapse on the other.
 ---
 
 # Part 2: Substitution ciphers
+
+## The auto pipeline (`auto.py`)
+
+### What it does
+Runs the cheap diagnostics first, then the cheap attacks, then the expensive
+searches, collecting every candidate into one ranked list. It reports what it
+tried, what it found, and -- just as importantly -- what it did not get round
+to.
+
+### Two design decisions worth knowing about
+**Statistics choose the ORDER, not the shortlist.** It is tempting to read
+the Index of Coincidence, conclude "this is polyalphabetic", and skip the
+substitution solver entirely. We do not do that. The heuristics in
+``statistics.py`` are frequently wrong, especially on short texts, and a
+pipeline that acts on a wrong guess produces confident nonsense. Instead the
+statistics move the most plausible families to the front of the queue, so
+that when a time budget runs out the work that got done is the work most
+likely to matter. Everything appropriate to the effort level is still tried
+if there is time.
+
+**Nothing is hidden.** Every stage appears in the report with its outcome:
+solved-looking, nothing found, skipped for effort level, or cut short by the
+clock. A stage that never ran is stated, not omitted -- otherwise the report
+reads as "we tried everything" when it did not.
+
+### Effort levels
+``fast``   -- seconds. Cheap ciphers plus a shallow substitution and Vigenere
+              pass. Use this first, always.
+``normal`` -- tens of seconds. Adds Beaufort, autokey, the full transposition
+              family, Bifid, Polybius and keyword recovery.
+``deep``   -- minutes. Adds Playfair hill climbing and the Hill 2x2 brute
+              force, and multiplies the search effort of everything else.
+
+``max_time`` overrides all of it: stages run in order until the clock runs
+out, and the rest are reported as skipped.
 
 ## Caesar shift (`caesar.py`)
 
@@ -743,6 +844,14 @@ strong hint and confirm it by putting the keyword back through `decrypt`.
 Recovering the keyword is worth doing even when the plaintext already reads:
 in this competition the keyword is usually a word from the story, and it often
 gives away the setting of the next part.
+
+### Rare letters shift the keyword (moved from the module)
+
+A hill climber places J, Q, X and Z barely at all when they do not occur, so
+the recovered alphabet is usually right except for a couple of rare letters.
+That can break the ordered tail and shift the keyword by a letter or two:
+PORTCULIS can come back as APORTCULISZ. Confirm a suggestion by decrypting
+with it.
 
 ## General monoalphabetic substitution (`substitution.py`)
 
@@ -2032,6 +2141,22 @@ attack -- and `max_exhaustive` is the one worth steering -- call
 
 # Part 5: Digraphic and fractionating ciphers
 
+### Worst-window evidence (moved from the module)
+
+Every candidate also reports `worst_window_score`: the lowest per-letter score
+of any eight-letter window of the plaintext. Real English is uniformly
+readable; block-shuffled English has one bad join per block boundary. MEASURED
+over 150 samples of 200 to 600 letters from all six corpus files, each paired
+with a block-shuffled version of itself (blocks of 8 to 30):
+
+    text                    worst 8-letter window, per letter
+                            min      median      max
+    real English            -1.372   -1.208      -1.089
+    block-shuffled          -2.120   -1.760      -1.346
+
+No sample crossed the other distribution, but the extremes nearly touch
+(-1.372 against -1.346), so it is evidence to weigh, never used for ranking.
+
 ## Polybius square (`polybius.py`)
 
 **The cipher.** A Polybius square writes the alphabet into a labelled grid, and
@@ -2270,6 +2395,16 @@ reliable somewhere around 300-500. Even on success the recovered square is
 usually not the sender's: cyclically rotating all rows or all columns leaves the
 cipher completely unchanged, so every square has 25 equivalent forms, and
 `canonical_square` exists so two squares can be compared honestly.
+
+### Measured (moved from the module)
+
+- Steepest ascent from a random square (all 300 swaps, every improvement
+  taken) runs out after two or three sweeps at about -2.1 per letter. True
+  English scores -0.84 here and a random square -2.67, so the climb stops most
+  of the way down. Near the answer the gradient is strong: ten random swaps
+  away from the true square, the same ascent puts it back exactly, every time.
+- One restart of the default length recovered a 520-letter message about half
+  the time, which is why the default runs several.
 
 ## Hill (`hill.py`)
 
@@ -2880,6 +3015,55 @@ under three seconds.
 - A polyalphabetic key with repeated structure can make a divisor of its
   period look tied -- PALIMPSEST has P in positions 0 and 5 -- and those
   cases come back `weak`.
+
+### Multiples of the true shape (moved from the module)
+
+Width 12 scored 0.0651 against width 6's 0.0661 on the same message, because
+splitting each real column in half leaves the key phase intact in each half.
+The smallest shape within a whisker of the best is the answer, as with a
+Vigenere key length.
+
+## Undoing a block permutation under another cipher (`unscramble.py`)
+
+### The gap this closes
+The toolkit could already solve a substitution, and could already solve a
+transposition. It could not solve one applied to the other. 2025 challenge 6A
+was exactly that -- a monoalphabetic substitution whose letters had then been
+shuffled in blocks of four -- and it survived the substitution solver at every
+effort level, correctly reported as ``weak`` for five minutes of search.
+
+### Why it can be attacked without the key
+The trick is to score the ORDER of the letters with a statistic that does not
+care what the letters are called. Take the share of the text held by its ten
+commonest bigrams:
+
+* a substitution RELABELS letters, so it permutes the names of the bigrams and
+  leaves every count untouched -- the statistic does not move;
+* a transposition MOVES letters, so it destroys adjacency -- the statistic
+  collapses.
+
+So the statistic isolates the transposition, and the transposition can be
+stripped off **before** anything is known about the cipher underneath. That is
+what makes this cheap enough to run on every paste: the search is over block
+permutations only, never over keys.
+
+Measured on 2025 6A: 13.09% as received, 18.53% once the period-4 permutation
+``(0, 3, 2, 1)`` is undone, against 18.27% for 5B -- a confirmed monoalphabetic
+solve of comparable length. The un-permuted text then solves ``strong`` on the
+first try.
+
+### The honesty rule this module exists to keep
+**An exhaustive search over ``w!`` orders will ALWAYS find one that scores above
+average.** Reporting the best of 40,320 arrangements as a discovery is how a
+search manufactures a finding. So every width is scored against its OWN null
+control: the identical exhaustive search run over a SHUFFLE of the same
+letters. A width is only reported when it beats its control by
+``MINIMUM_GAP`` -- beating the raw text is explicitly not the bar.
+
+This was not theoretical. On the first pass over 6A an unkeyed columnar search
+returned width 3 as its best hit, "beating" the raw text -- and the shuffle
+control scored higher still. Without the control that would have been filed as
+the answer.
 
 ## Hexadecimal (`encodings.py`)
 

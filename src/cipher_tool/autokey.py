@@ -1,132 +1,16 @@
-"""Autokey ciphers: the plaintext and ciphertext forms, and attacks on both.
+"""Autokey ciphers, plaintext and ciphertext forms, and attacks on both.
 
-The idea
---------
-A Vigenere key of length m repeats every m letters, and that repetition is the
-whole reason Vigenere falls: it makes the ciphertext a set of m interleaved
-Caesar shifts, and Kasiski plus the index of coincidence find m without any
-guessing. Vigenere himself proposed the fix in 1586: do not repeat the key,
-extend it with the message. A short *primer* starts the key stream and the
-message itself continues it, so the key never repeats and the periodic
-statistics have nothing to lock onto.
+Plaintext autokey: key = primer + plaintext. Ciphertext autokey: key =
+primer + ciphertext. The ciphertext form falls at once (P_i = C_i - C_{i-m}):
+only the first m letters depend on the primer, and those are the model's
+guess. The plaintext form splits into m chains; chi-squared guesses each
+primer letter, then an exhaustive pass (short primers) and a hill climb.
 
-There are two classical forms, and they behave completely differently under
-attack, so this module keeps them firmly apart.
-
-**Plaintext autokey** -- the key stream is the primer followed by the plaintext.
-
-    K = primer + P
-    K_i = primer_i          for i < m
-    K_i = P_{i-m}           for i >= m
-    C_i = (P_i + K_i) mod 26
-
-**Ciphertext autokey** -- the key stream is the primer followed by the
-ciphertext.
-
-    K = primer + C
-    K_i = primer_i          for i < m
-    K_i = C_{i-m}           for i >= m
-    C_i = (P_i + K_i) mod 26
-
-Decryption, and why the plaintext form is the interesting one
--------------------------------------------------------------
-Ciphertext autokey decrypts in one pass with no bookkeeping: every key letter
-after the primer is a ciphertext letter, and the receiver has the whole
-ciphertext in front of them from the start.
-
-The plaintext form cannot do that. The key letter for position i is the
-plaintext letter from position i - m, which the receiver does not have until
-they have decrypted that far. So decryption *builds its own key as it goes*:
-use the primer for the first m letters, and from then on feed each plaintext
-letter you recover back in as the key letter for the position m places later.
-The consequence is error propagation -- one wrong letter poisons every m-th
-letter after it -- and that is exactly what makes the attack below work, since
-a wrong primer letter produces visible nonsense rather than a near miss.
-
-How each form is attacked
--------------------------
-**Ciphertext autokey is fatally weak.** Substitute K_i = C_{i-m} into the
-decryption rule:
-
-    P_i = (C_i - K_i) = (C_i - C_{i-m}) mod 26      for i >= m
-
-The primer has vanished. Every plaintext letter after the first m is a
-difference of two ciphertext letters and needs no key at all, so the only
-unknown in the whole message is m itself, which is found by trying each value
-and scoring the result. The primer merely hides the first m letters, and those
-are recovered afterwards by choosing the m opening plaintext letters that read
-best -- the primer follows from primer_i = (C_i - P_i) mod 26.
-
-Note the asymmetry that leaves, because the solver reports it rather than
-glossing over it: everything from position m onwards is *forced* and does not
-depend on the primer at all, while the opening m letters are only a language
-model's opinion. Any opening whatsoever is consistent with some primer, so
-those letters are not recoverable by cryptanalysis at all -- only by guessing
-which English opening reads best. Measured on this toolkit's own corpus, a
-420-letter message with a six-letter primer decrypts perfectly from position
-six, while the model prefers the opening ENINEL to the true ALMOST because it
-scores fractionally higher. So a ciphertext-autokey candidate can carry a
-completely correct message and a wrong primer, and the diagnostics say exactly
-which letters are forced and which are guessed.
-
-**Plaintext autokey is genuinely harder.** Substituting K_i = P_{i-m} gives
-
-    P_i = (C_i - P_{i-m}) mod 26
-
-which is a recurrence, not a formula: each plaintext letter depends on one m
-places earlier. Guess the m primer letters and the whole message unrolls, so
-the cipher is exactly as strong as the primer is long. Two structural facts
-drive the attack here:
-
-1. *The message splits into m independent chains.* Positions j, j+m, j+2m, ...
-   depend only on primer letter j. So each primer letter can be tested on its
-   own chain without knowing any of the others -- and a chain is ordinary
-   English sampled every m letters, so its single-letter frequencies are still
-   English. Chi-squared on each chain therefore gives a usable first guess at
-   every primer letter independently, which is what :func:`initial_primer`
-   does.
-2. *A wrong primer letter alternates sign down its chain.* Unrolling the
-   recurrence with a wrong guess g' = g + e:
-
-       P'_j     = P_j - e
-       P'_{j+m} = P_{j+m} + e
-       P'_{j+2m}= P_{j+2m} - e
-
-   the error flips sign at every step. So a wrong guess does not shift a chain
-   uniformly the way a wrong Caesar key would; it produces a text that no
-   single shift can repair. This is why the ordinary per-column Vigenere
-   attack finds nothing on autokey ciphertext.
-
-The chain guess fixes letters one at a time using only single-letter
-statistics, so it is usually right about most of the primer and wrong about
-some of it. The classical way to finish the job is to guess a stretch of key,
-decrypt what it gives you, and extend the guess where the decryption looks
-like English. The version implemented here is the systematic one: for short
-primers try every possible primer exhaustively, judging each on the n-gram
-score of the decrypted prefix (a wrong letter shows up within a few dozen
-letters), and then hill-climb the primer letter by letter under the full
-n-gram score, with seeded random restarts to escape a local maximum.
-
-HONEST LIMITATIONS -- READ THIS
--------------------------------
-Autokey attacks are markedly weaker than Vigenere attacks and they fail often.
-
-* There is no key length to find by Kasiski or by the index of coincidence.
-  Those measurements, which do most of the work against Vigenere, say nothing
-  useful here, so the search leans entirely on the English language model.
-* The search is exhaustive only for short primers. Beyond that it is a
-  hill-climb, and a hill-climb can stop at a wrong primer that happens to
-  score well.
-* A primer longer than ``max_primer`` (default 8) is not tried at all, and
-  the solver cannot tell you that is what happened.
-* On short texts -- under roughly 200 letters -- the n-gram score of a wrong
-  primer is often as good as the right one, and this solver will confidently
-  rank nonsense first.
-
-Because of that, every candidate carries
-``diagnostics["meets_english_threshold"]``, which is true only when the
-per-letter n-gram score beats -1.80. When it is false, the solver has NOT
-solved the message, whatever the ranking says.
+These attacks fail often: there is no key length to measure, primers longer
+than ``max_primer`` are never tried, and under ~200 letters a wrong primer
+can score as well as the right one. Trust ``meets_english_threshold``, not
+the rank. Method and measurements: ALGORITHMS.md, "Autokey: plaintext and
+ciphertext forms".
 """
 
 from __future__ import annotations
@@ -182,9 +66,7 @@ ATTACK_CAVEAT = (
 )
 
 
-# ---------------------------------------------------------------------------
-# Argument handling
-# ---------------------------------------------------------------------------
+# --- Argument handling ---
 
 
 def _require_primer(primer: str) -> str:
@@ -213,9 +95,7 @@ def _resolve_mode(mode: str) -> str:
     return resolved
 
 
-# ---------------------------------------------------------------------------
-# The ciphers
-# ---------------------------------------------------------------------------
+# --- The ciphers ---
 
 
 def plaintext_autokey_encrypt(text: str, primer: str) -> str:
@@ -316,9 +196,7 @@ def decrypt(text: str, primer: str, *, mode: str = PLAINTEXT) -> str:
     return ciphertext_autokey_decrypt(text, primer)
 
 
-# ---------------------------------------------------------------------------
-# Working on encoded values (the solver's hot path)
-# ---------------------------------------------------------------------------
+# --- Working on encoded values (the solver's hot path) ---
 
 
 def _plaintext_values(
@@ -372,9 +250,7 @@ def _chain_values(
     return out
 
 
-# ---------------------------------------------------------------------------
-# Attack on the plaintext autokey
-# ---------------------------------------------------------------------------
+# --- Attack on the plaintext autokey ---
 
 
 def initial_primer(letters: str, size: int) -> tuple[list[int], list[float]]:
@@ -498,9 +374,7 @@ def _exhaustive_primer(
     return best_primer, best_score, False
 
 
-# ---------------------------------------------------------------------------
-# Attack on the ciphertext autokey
-# ---------------------------------------------------------------------------
+# --- Attack on the ciphertext autokey ---
 
 
 def _ciphertext_tail(cipher_values: Sequence[int], size: int) -> list[int]:
@@ -590,9 +464,7 @@ def _solve_ciphertext_head(
     return best_plain, primer, best_score, budget_hit
 
 
-# ---------------------------------------------------------------------------
-# The solver
-# ---------------------------------------------------------------------------
+# --- The solver ---
 
 
 def solve(

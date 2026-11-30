@@ -1,44 +1,8 @@
 """Atbash: the reversed alphabet. A<->Z, B<->Y, ..., M<->N.
 
-The cipher
-----------
-Atbash writes the alphabet backwards under itself and swaps each letter for
-the one below it. Numbering A..Z as 0..25 the whole cipher is one line of
-arithmetic:
-
-    E(x) = 25 - x
-
-and that is also the decryption, because 25 - (25 - x) = x. Atbash is an
-*involution*: enciphering twice returns the original text. It is the oldest
-substitution cipher we know of, from Hebrew scribal practice, and it has no
-key at all.
-
-Where it sits in the family
----------------------------
-Atbash is a special case of the affine cipher E(x) = (a*x + b) mod 26 with
-a = 25 and b = 25, since
-
-    25x + 25 = -x - 1 = 25 - x   (mod 26, because 25 = -1)
-
-so ``affine.encrypt(text, 25, 25)`` and ``atbash.encrypt(text)`` agree letter
-for letter (``tests/test_affine.py`` asserts exactly that). It is *not* a
-Caesar shift: a shift moves the whole alphabet along, Atbash reflects it.
-
-"Attacking" a cipher with no key
---------------------------------
-There is nothing to search. The only useful work :func:`solve` can do is
-decipher the one possible way and then report *honestly* whether the result
-looks like English, so that an operator who tried Atbash on something that is
-not Atbash gets told so instead of being handed confident nonsense. The
-candidate therefore carries three pieces of evidence:
-
-* the n-gram score and word coverage of the one reading (via ``annotate``);
-* the chi-squared distance of that reading from English letter frequencies;
-* the index of coincidence of the *ciphertext*, which is a prior check --
-  Atbash only relabels letters, so IC is untouched by it. If the ciphertext IC
-  is far from the English value of about 0.0667 then no monoalphabetic cipher,
-  Atbash included, can turn it into English, and the operator should be
-  looking at a polyalphabetic or fractionating cipher instead.
+E(x) = 25 - x, which is also the decryption (an involution). No key, so the
+"attack" is one decryption, reported with how English it reads. Method:
+ALGORITHMS.md, "Atbash".
 """
 
 from __future__ import annotations

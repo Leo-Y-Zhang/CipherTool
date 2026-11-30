@@ -1,60 +1,11 @@
 """Local English-language scoring.
 
-This is the single most important module in the toolkit: every automatic
-solver works by proposing decryptions and asking "does that look like
-English?". Everything here is computed on this machine from resources that
-live in this source tree. Nothing is downloaded, and no text ever leaves the
-process.
-
-Where the model comes from
---------------------------
-``data/corpus_*.txt`` holds roughly twenty-four thousand words of ordinary
-English prose written for this project (narrative, dialogue, correspondence,
-expository writing, history and everyday journalism). At first use we reduce
-that prose to a stream of about one hundred and two thousand A-Z letters
-and count how often each letter, pair, triple and quadruple occurs.
-
-The model
----------
-We score a candidate plaintext as the log probability of its letter sequence
-under an *interpolated Markov chain of order three* -- each letter is
-predicted from the three letters before it:
-
-    score(text) = sum over i of  log10 P(x_i | x_{i-3}, x_{i-2}, x_{i-1})
-
-Raw quadgram frequencies would be useless on a corpus this size: of the
-26^4 = 456,976 possible quadgrams we only ever see a few tens of thousands,
-so most real English quadgrams would score as "impossible". We therefore
-smooth by backing off to shorter contexts, using add-K interpolation:
-
-    P1(d)         = (C1(d) + 1) / (N + 26)
-    P2(d | c)     = (C2(cd)   + K * P1(d))       / (C1(c)   + K)
-    P3(d | bc)    = (C3(bcd)  + K * P2(d | c))   / (C2(bc)  + K)
-    P4(d | abc)   = (C4(abcd) + K * P3(d | bc))  / (C3(abc) + K)
-
-Read the P4 line as: "trust the quadgram count if we have seen its trigram
-context often; otherwise fall back towards what the trigram model believes."
-K is the number of imaginary observations we give the fallback, so a context
-seen K times splits its belief evenly between the two orders. K = 6 was
-chosen by measuring the model on held-out English (see ALGORITHMS.md); the
-result is not sensitive to it.
-
-A second, independent signal
-----------------------------
-Letter statistics alone cannot tell true English from a near-miss key that
-happens to produce English-ish letter runs. So we also measure *word
-coverage*: what fraction of the candidate's letters can be cut into words
-from our lexicon, computed by dynamic programming over every possible
-segmentation. The two signals are reported separately and both are required
-before a candidate is labelled "strong" (see ``candidates.py``).
-
-Performance
------------
-The order-3 table has 456,976 entries and takes a fraction of a second to
-build, so it is built lazily on first use. ``analyse`` never touches it.
-Solvers that score millions of candidates use :meth:`EnglishScorer.table`
-and :meth:`EnglishScorer.encode` to work with flat integer indices instead
-of strings.
+Every automatic solver proposes decryptions and asks "does this look like
+English?"; this module answers. The model is an interpolated order-3 Markov
+chain over letters, trained on the original prose in ``data/corpus_*.txt``
+written for this project; nothing is downloaded. Word coverage from a
+hand-typed lexicon is the second signal. Method and measurements:
+ALGORITHMS.md, "English scoring" and "Word coverage".
 """
 
 from __future__ import annotations
@@ -63,7 +14,7 @@ import math
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Sequence
 
 from .reference import COMMON_WORDS, EXTENDED_WORDS, IMPLAUSIBLE_DIGRAPHS
 
@@ -78,9 +29,7 @@ MAX_WORD_LENGTH = 18
 DATA_DIR = Path(__file__).resolve().parent / "data"
 
 
-# ---------------------------------------------------------------------------
-# Corpus loading
-# ---------------------------------------------------------------------------
+# --- Corpus loading ---
 
 
 def corpus_files() -> list[Path]:
@@ -228,9 +177,7 @@ def _words(text: str) -> list[str]:
     return out
 
 
-# ---------------------------------------------------------------------------
-# Score breakdown
-# ---------------------------------------------------------------------------
+# --- Score breakdown ---
 
 
 @dataclass(frozen=True)
@@ -258,9 +205,7 @@ class ScoreBreakdown:
         )
 
 
-# ---------------------------------------------------------------------------
-# The scorer
-# ---------------------------------------------------------------------------
+# --- The scorer ---
 
 
 class EnglishScorer:
@@ -618,10 +563,6 @@ class EnglishScorer:
                 merged.append(piece)
         return merged
 
-    def segmented(self, text: str) -> str:
-        """:meth:`segment` joined with spaces, for display."""
-        return " ".join(self.segment(text))
-
     def english_fraction(self, text: str, window: int = 200) -> float:
         """How much of *text* reads as English, measured window by window.
 
@@ -730,9 +671,7 @@ class EnglishScorer:
         )
 
 
-# ---------------------------------------------------------------------------
-# Process-wide access
-# ---------------------------------------------------------------------------
+# --- Process-wide access ---
 
 
 @lru_cache(maxsize=1)
@@ -776,13 +715,3 @@ def annotate(diagnostics: dict, plaintext: str, scorer: EnglishScorer) -> dict:
     if words:
         diagnostics["words_seen"] = ", ".join(words)
     return diagnostics
-
-
-def rank_by_score(
-    items: Iterable[tuple[str, str]], scorer: EnglishScorer | None = None
-) -> list[tuple[float, str, str]]:
-    """Score ``(key, plaintext)`` pairs and return them best first."""
-    engine = scorer or default_scorer()
-    scored = [(engine.score(text), key, text) for key, text in items]
-    scored.sort(key=lambda row: row[0], reverse=True)
-    return scored

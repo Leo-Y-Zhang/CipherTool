@@ -1,84 +1,11 @@
 """General monoalphabetic substitution: the cipher, and the attack on it.
 
-The cipher
-----------
-A monoalphabetic substitution replaces every occurrence of one plaintext
-letter with one fixed ciphertext letter, and never changes that choice. The
-key is therefore a *bijection* of the 26-letter alphabet onto itself: one
-plain letter in, one cipher letter out, and no two plain letters share a
-cipher letter. There are 26! = 403,291,461,126,605,635,584,000,000 such keys,
-which is why the cipher cannot be broken by trying them all, and why it is
-nevertheless broken in seconds by the attack below.
-
-Caesar, Atbash, affine and keyword ciphers are all special cases: they are
-substitutions whose key happens to be describable in a few characters. This
-module knows nothing about that structure and searches the whole space, so it
-solves those too (less efficiently than their own dedicated solvers).
-
-What the cipher does NOT change
--------------------------------
-Because a substitution only relabels letters, it preserves:
-
-* the Index of Coincidence (see ``statistics.py``) -- an English-like IC with
-  a scrambled letter distribution is the fingerprint of this family;
-* the shape of every word, which is what ``patterns.py`` exploits;
-* the position of every letter, which is why a recovered plaintext can be
-  poured straight back into the original layout with ``relayout``.
-
-The attack: hill climbing with restarts
----------------------------------------
-Searching 26! keys directly is hopeless, but the space is not flat. A key
-that is mostly right produces text that is mostly English, and the English
-score (see ``scoring.py``) rises smoothly as the key improves. That makes
-local search work:
-
-1. Start from a key -- either the frequency guess (commonest ciphertext
-   letter stands for E, next for T, and so on down ETAOIN SHRDLU) or a random
-   bijection.
-2. Consider swapping the plain letters currently assigned to two cipher
-   letters. There are 26 * 25 / 2 = 325 such swaps. Score the decryption that
-   each swap would produce; keep the swap if the score rises, otherwise undo
-   it and move on.
-3. When a complete pass over all 325 pairs improves nothing, no single swap
-   helps: the key is a *local* optimum. Record it.
-4. Restart from a fresh random key and climb again.
-
-Step 4 is the important one. A single climb often stalls on a key with two or
-three letters transposed, because escaping needs two simultaneous swaps and
-the search only makes one at a time. Different starting points stall in
-different places, so we run many climbs and compare the results. The evidence
-that the search converged is not the score of the winner -- a hill climber
-always returns *something* -- but **how many independent restarts arrived at
-the same answer**. That count is reported as ``agreements`` on every
-candidate, and a solve where the best key was found once out of twenty-five
-deserves far less trust than one where it was found twenty times.
-
-Why the score is a quadgram model
----------------------------------
-Single-letter frequencies are not enough: many wrong keys reproduce English
-letter frequencies almost exactly (they only have to permute the rare letters
-among themselves). Four-letter statistics are much harder to fake, because
-they encode which letters may follow which. We therefore climb on the sum of
-log10 P(d | abc) over every four-letter window, taken from
-``EnglishScorer.table()``.
-
-Incremental scoring
--------------------
-See ``_HillClimber``. Rescoring the whole text for each of the 325 candidate
-swaps would make the search hundreds of times slower than it needs to be, and
-almost all of that work would be recomputing windows that cannot have
-changed.
-
-Honest limits
--------------
-* Below roughly 150 letters the quadgram signal is weak and the climb will
-  confidently return a wrong key. ``solve`` records a warning in the
-  diagnostics rather than hiding it.
-* The climber optimises an English-likeness score, not correctness. A key
-  that scores well on gibberish is still gibberish; read the plaintext.
-* Nothing in this module ever splits ciphertext on whitespace to find words.
-  Competition ciphertext is printed in five-letter groups and its spacing
-  carries no information about the plaintext.
+The key is any bijection of the alphabet (26! keys, far too many to try), so
+the attack is a hill climb over keys under the English n-gram score, started
+from frequency order, with random restarts. Caesar, Atbash, affine and
+keyword ciphers are special cases and are solved here too, less efficiently
+than by their own solvers. Method and measurements: ALGORITHMS.md, "General
+monoalphabetic substitution".
 """
 
 from __future__ import annotations
@@ -141,9 +68,7 @@ WINDOW = 4
 MAX_CLIMB_PASSES = 500
 
 
-# ---------------------------------------------------------------------------
-# Small helpers
-# ---------------------------------------------------------------------------
+# --- Small helpers ---
 
 
 def _letters_of(source: str | NormalizedText) -> str:
@@ -167,9 +92,7 @@ def _single_letter(value: object, role: str) -> str:
     return cleaned
 
 
-# ---------------------------------------------------------------------------
-# The key
-# ---------------------------------------------------------------------------
+# --- The key ---
 
 
 class SubstitutionKey:
@@ -468,9 +391,7 @@ class SubstitutionKey:
         )
 
 
-# ---------------------------------------------------------------------------
-# Key coercion for the public functions
-# ---------------------------------------------------------------------------
+# --- Key coercion for the public functions ---
 
 
 def _coerce_key(
@@ -509,9 +430,7 @@ def _require_complete(key: SubstitutionKey, role: str) -> SubstitutionKey:
     return key
 
 
-# ---------------------------------------------------------------------------
-# Encryption and decryption
-# ---------------------------------------------------------------------------
+# --- Encryption and decryption ---
 
 
 def decrypt(
@@ -539,9 +458,7 @@ def encrypt(
     return resolved.inverse().apply(text)
 
 
-# ---------------------------------------------------------------------------
-# Frequency analysis
-# ---------------------------------------------------------------------------
+# --- Frequency analysis ---
 
 
 def frequency_guess(source: str | NormalizedText) -> SubstitutionKey:
@@ -565,9 +482,7 @@ def frequency_guess(source: str | NormalizedText) -> SubstitutionKey:
     return SubstitutionKey(dict(zip(ordered, ENGLISH_FREQUENCY_ORDER)))
 
 
-# ---------------------------------------------------------------------------
-# The objective function
-# ---------------------------------------------------------------------------
+# --- The objective function ---
 
 
 def _window_total(
@@ -620,9 +535,7 @@ def _plain_indices(mapping: Mapping[str, str]) -> list[int]:
     return [ord(mapping[letter]) - 65 for letter in ALPHABET]
 
 
-# ---------------------------------------------------------------------------
-# Hill climbing
-# ---------------------------------------------------------------------------
+# --- Hill climbing ---
 
 
 class _HillClimber:
@@ -817,9 +730,7 @@ class _HillClimber:
         return current, total, cut_short
 
 
-# ---------------------------------------------------------------------------
-# Building start keys
-# ---------------------------------------------------------------------------
+# --- Building start keys ---
 
 
 #: Plaintext letters a climb can put where a Q belongs. All rare, so the
@@ -938,9 +849,7 @@ def _random_key(fixed: Mapping[str, str], rng: random.Random) -> dict[str, str]:
     return key
 
 
-# ---------------------------------------------------------------------------
-# Cribs
-# ---------------------------------------------------------------------------
+# --- Cribs ---
 
 
 def apply_crib(
@@ -1024,9 +933,7 @@ def crib_positions(
     ]
 
 
-# ---------------------------------------------------------------------------
-# Word patterns
-# ---------------------------------------------------------------------------
+# --- Word patterns ---
 
 
 def analyse_words(
@@ -1079,9 +986,7 @@ def analyse_words(
     return results
 
 
-# ---------------------------------------------------------------------------
-# The solver
-# ---------------------------------------------------------------------------
+# --- The solver ---
 
 
 def solve(

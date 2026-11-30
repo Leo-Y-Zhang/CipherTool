@@ -25,9 +25,7 @@ from __future__ import annotations
 
 from typing import Final, Mapping
 
-# ---------------------------------------------------------------------------
-# Letter frequencies (percentage of letters in ordinary English prose)
-# ---------------------------------------------------------------------------
+# --- Letter frequencies (percentage of letters in ordinary English prose) ---
 ENGLISH_LETTER_FREQUENCY: Final[Mapping[str, float]] = {
     "A": 8.17,
     "B": 1.49,
@@ -80,22 +78,6 @@ ENGLISH_FREQUENCY_ORDER: Final[str] = "".join(
 # ---------------------------------------------------------------------------
 ENGLISH_IC: Final[float] = 0.0667
 RANDOM_IC: Final[float] = 1.0 / 26.0  # 0.03846...
-
-#: IC ranges observed for a Vigenere cipher at a given key length. Used only
-#: to phrase the heuristic report; the actual key-length search measures IC
-#: from the ciphertext itself rather than consulting this table.
-VIGENERE_IC_BY_KEYLENGTH: Final[Mapping[int, float]] = {
-    1: 0.0667,
-    2: 0.0520,
-    3: 0.0473,
-    4: 0.0449,
-    5: 0.0435,
-    6: 0.0426,
-    7: 0.0419,
-    8: 0.0414,
-    9: 0.0410,
-    10: 0.0407,
-}
 
 # ---------------------------------------------------------------------------
 # Common digraphs and trigraphs, most frequent first.
@@ -1433,14 +1415,6 @@ EXTENDED_WORDS: Final[tuple[str, ...]] = (
     "YOUNGEST", "YOUR", "YOURS", "YOURSELF", "YOURSELVES", "ZEBRA",
     "ZEBRAS", "ZERO", "ZIP", "ZIPPED", "ZIPS",
 )
-
-#: Very short words carry little evidence on their own but appear constantly,
-#: so word-coverage scoring gives them a small bonus rather than full weight.
-SHORT_WORDS: Final[frozenset[str]] = frozenset({
-    "A", "I", "AM", "AN", "AS", "AT", "BE", "BY", "DO", "GO", "HE", "IF",
-    "IN", "IS", "IT", "ME", "MY", "NO", "OF", "ON", "OR", "SO", "TO",
-    "UP", "US", "WE",
-})
 
 #: Phrases that turn up constantly in Cipher Challenge story plaintexts.
 #: Used only as *suggested* cribs that a human may choose to try; nothing

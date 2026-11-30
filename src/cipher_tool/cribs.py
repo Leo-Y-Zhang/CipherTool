@@ -1,69 +1,11 @@
 """Crib placement: testing WHERE a guessed plaintext fragment COULD sit.
 
-A *crib* is a guess at a piece of the plaintext. Cipher Challenge stories hand
-them out freely: a letter that almost certainly ends YOURS SINCERELY, a name
-the narrator keeps repeating, a place the previous message named. A crib is
-worth far more than its length suggests, because a classical cipher is a
-*deterministic* function of the key: fixing a few plaintext letters usually
-fixes a large part of the key, and every position where the crib cannot sit is
-a position the search never has to visit again.
-
-What this module does, and what it refuses to do
-------------------------------------------------
-Every function here answers one question only:
-
-    "If this crib really is in the plaintext, where could it be, and what
-     would the key have to look like there?"
-
-It never answers "the crib is here". Under a substitution a five-letter crib
-typically leaves dozens of surviving offsets in a few hundred letters; under a
-Caesar it leaves the handful of shifts that produce the crib's letters
-anywhere at all. Surviving a placement test means *not yet ruled out*, which
-is a much weaker statement than *right*, and every report in this module says
-so in as many words. The one genuinely strong result available here is a
-negative one: if a crib fits nowhere, then either the crib is wrong or the
-assumed cipher family is.
-
-The four families, and why each one is attacked differently
------------------------------------------------------------
-**Monoalphabetic substitution.** Each ciphertext letter always stands for the
-same plaintext letter, so the crib and the ciphertext window under it must
-define a *bijection* -- one cipher letter cannot mean two plain letters, and
-two cipher letters cannot mean the same plain letter. That second condition is
-the one that does the pruning; :func:`patterns.mapping_from_pair` enforces
-both. Worked example: the crib MEETING has signature 0-1-1-2-3-4-5, so a
-window fits only if its second and third letters are equal and its other six
-letters are all distinct. Over uniformly random letters that is
-(1/26) * (26*25*24*23*22*21)/26**6 = 0.021, about one window in fifty. Real
-ciphertext is not uniform, but the order of magnitude holds: a crib with a
-repeated letter throws away roughly 98 per cent of the offsets before any
-scoring happens at all.
-
-**Caesar and affine.** The key space is tiny (26 shifts, 312 affine keys), so
-we do not need to reason backwards at all: encipher the crib under every key
-and look for the result in the ciphertext. That is complete by construction --
-every key that could place the crib anywhere is reported, with every offset.
-
-**Vigenere.** The most productive of the four. Ciphertext is plaintext plus a
-repeating key, letter by letter modulo 26, so the key is simply the difference
-of the two: K = C - P. Assume the crib sits at offset i, subtract it from the
-ciphertext there, and the result *is* a stretch of the key -- aligned at key
-position i mod L. With the key length already known, a crib as long as the key
-hands over the whole key in one subtraction, and a crib shorter than the key
-still fixes several of its letters. Without the key length the fragments are
-still useful: two offsets produce the same fragment exactly when the two
-ciphertext windows are identical, so a repeated fragment at spacing d is
-Kasiski's argument applied at the crib's length, and the key length is a
-divisor of d.
-
-**Transposition.** Much weaker, and honestly labelled as such. Rearranging
-letters does not change which letters are present, so all we can check is that
-the ciphertext holds enough copies of each crib letter, and all we can offer a
-human is the list of positions each crib letter occupies. There is no offset
-to test, because the crib's letters are no longer adjacent. The letter-count
-check is worth running anyway: when it fails it rules the entire transposition
-family out, which is the strongest single result any function in this module
-can produce.
+A crib is a guess at part of the plaintext (YOURS SINCERELY, a repeated
+name). Every function here answers only "if this crib is in the plaintext,
+where could it be, and what would the key have to be there?" It never says
+"the crib is here": surviving a placement is a weak positive, and failing
+one is a strong negative. Method: ALGORITHMS.md, "What a crib test does and
+does not claim" and the sections after it.
 """
 
 from __future__ import annotations
@@ -107,9 +49,7 @@ DEFAULT_LIMIT = 12
 MAXIMUM_VOTED_KEY_LENGTH = 20
 
 
-# ---------------------------------------------------------------------------
-# Input handling
-# ---------------------------------------------------------------------------
+# --- Input handling ---
 
 
 def _letters_of(source: str | NormalizedText) -> str:
@@ -196,9 +136,7 @@ def _occurrences(haystack: str, needle: str) -> tuple[int, ...]:
     return tuple(found)
 
 
-# ---------------------------------------------------------------------------
-# Monoalphabetic substitution
-# ---------------------------------------------------------------------------
+# --- Monoalphabetic substitution ---
 
 
 @dataclass(frozen=True)
@@ -352,9 +290,7 @@ def substitution_placements(
     return placements
 
 
-# ---------------------------------------------------------------------------
-# Caesar and affine
-# ---------------------------------------------------------------------------
+# --- Caesar and affine ---
 
 
 @dataclass(frozen=True)
@@ -463,9 +399,7 @@ def affine_placements(
     return results
 
 
-# ---------------------------------------------------------------------------
-# Vigenere
-# ---------------------------------------------------------------------------
+# --- Vigenere ---
 
 
 @dataclass(frozen=True)
@@ -742,9 +676,7 @@ def word_key_fragments(
     return found
 
 
-# ---------------------------------------------------------------------------
-# Transposition
-# ---------------------------------------------------------------------------
+# --- Transposition ---
 
 
 @dataclass
@@ -904,9 +836,7 @@ def transposition_crib_help(
     )
 
 
-# ---------------------------------------------------------------------------
-# Suggested cribs
-# ---------------------------------------------------------------------------
+# --- Suggested cribs ---
 
 
 def suggest_cribs(
@@ -972,9 +902,7 @@ def describe_suggestions(
     )
 
 
-# ---------------------------------------------------------------------------
-# The combined report
-# ---------------------------------------------------------------------------
+# --- The combined report ---
 
 
 @dataclass

@@ -1,40 +1,10 @@
 """The cross-solver pipeline behind ``cipher_tool auto``.
 
-What it does
-------------
-Runs the cheap diagnostics first, then the cheap attacks, then the expensive
-searches, collecting every candidate into one ranked list. It reports what it
-tried, what it found, and -- just as importantly -- what it did not get round
-to.
-
-Two design decisions worth knowing about
-----------------------------------------
-**Statistics choose the ORDER, not the shortlist.** It is tempting to read
-the Index of Coincidence, conclude "this is polyalphabetic", and skip the
-substitution solver entirely. We do not do that. The heuristics in
-``statistics.py`` are frequently wrong, especially on short texts, and a
-pipeline that acts on a wrong guess produces confident nonsense. Instead the
-statistics move the most plausible families to the front of the queue, so
-that when a time budget runs out the work that got done is the work most
-likely to matter. Everything appropriate to the effort level is still tried
-if there is time.
-
-**Nothing is hidden.** Every stage appears in the report with its outcome:
-solved-looking, nothing found, skipped for effort level, or cut short by the
-clock. A stage that never ran is stated, not omitted -- otherwise the report
-reads as "we tried everything" when it did not.
-
-Effort levels
--------------
-``fast``   -- seconds. Cheap ciphers plus a shallow substitution and Vigenere
-              pass. Use this first, always.
-``normal`` -- tens of seconds. Adds Beaufort, autokey, the full transposition
-              family, Bifid, Polybius and keyword recovery.
-``deep``   -- minutes. Adds Playfair hill climbing and the Hill 2x2 brute
-              force, and multiplies the search effort of everything else.
-
-``max_time`` overrides all of it: stages run in order until the clock runs
-out, and the rest are reported as skipped.
+Cheap diagnostics, then cheap attacks, then expensive searches, all ranked in
+one list. Statistics choose the order of the stages, never the shortlist,
+and every stage appears in the report with its outcome, including ones that
+were skipped or cut short by the clock. Design notes: ALGORITHMS.md, "The
+auto pipeline".
 """
 
 from __future__ import annotations
@@ -279,9 +249,7 @@ class AutoResult:
         return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
-# Stage definitions
-# ---------------------------------------------------------------------------
+# --- Stage definitions ---
 
 #: Each stage: name, family it belongs to, minimum effort level, relative cost
 #: weight (for dividing a time budget), and the call itself.
@@ -651,9 +619,7 @@ def order_stages(stages: Sequence[Stage], stats: TextStatistics) -> list[Stage]:
 BIFID_PRIORITY_MAX_IC = 0.056
 
 
-# ---------------------------------------------------------------------------
-# The pipeline
-# ---------------------------------------------------------------------------
+# --- The pipeline ---
 
 
 #: Fewest decoded letters before a Morse paste is solved as a ciphertext.
@@ -805,67 +771,35 @@ def auto_solve(
         if layered is not None:
             return layered
 
-    if bitplanes.detect(normalized) is not None:
-        # Exact recognition (every plane of a word the same length), and a
-        # three-mark stream that would otherwise go to Trifid: 2016 8B did.
+    # Mark codes that also pass for a ternary stream, so each is checked
+    # before Trifid: 2016 8B (bit-plane words), 2024 9B (six marks a letter,
+    # read in threes) and 2024 10B (three-mark units shuffled in blocks) all
+    # went to Trifid and failed.
+    routes = (
+        ("Bit-plane word code", bitplanes.detect, bitplanes.solve,
+         lambda _: "each word written one bit position at a time"),
+        ("Fixed-length code", fixed_codes.readings, fixed_codes.solve,
+         lambda _: "equal-length mark codes read as letters"),
+        ("Shuffled mark code", shuffled_units.detect, shuffled_units.solve,
+         lambda s: f"blocks of {s.period} marks, {len(s.groups)} units each"),
+    )
+    for name, detect, solve, note in routes:
+        shape = detect(normalized)
+        if not shape:
+            continue
         started = time.monotonic()
-        found = bitplanes.solve(
-            normalized, scorer=engine, top=top, seed=seed,
-            time_budget=max_time / 2 if max_time is not None else 60.0)
-        ranked = found.ranked()[:top]
-        result.candidates.extend(ranked)
-        best = result.candidates.best()
-        spent = time.monotonic() - started
-        result.stages.append(StageReport(
-            "Bit-plane word code", "substitution", ran=True,
-            seconds=spent, candidates=len(ranked),
-            best_score=best.score if best else None,
-            best_confidence=best.confidence() if best else None,
-            note="each word written one bit position at a time",
-        ))
-        if best is not None and best.confidence() == "strong":
-            return result
-
-    if fixed_codes.readings(normalized):
-        # Checked before Trifid: a code of six marks read in threes looks
-        # like a ternary stream (2024 9B went there and failed).
-        started = time.monotonic()
-        found = fixed_codes.solve(
-            normalized, scorer=engine, top=top, seed=seed,
-            time_budget=max_time / 2 if max_time is not None else 60.0)
-        ranked = found.ranked()[:top]
-        result.candidates.extend(ranked)
-        best = result.candidates.best()
-        spent = time.monotonic() - started
-        result.stages.append(StageReport(
-            "Fixed-length code", "substitution", ran=True,
-            seconds=spent, candidates=len(ranked),
-            best_score=best.score if best else None,
-            best_confidence=best.confidence() if best else None,
-            note="equal-length mark codes read as letters",
-        ))
-        if best is not None and best.confidence() == "strong":
-            return result
-
-    shuffle = shuffled_units.detect(normalized)
-    if shuffle is not None:
-        # Units of three marks shuffled in fixed blocks also pass for a
-        # ternary stream (2024 10B), so this too goes before Trifid.
-        started = time.monotonic()
-        found = shuffled_units.solve(
-            normalized, scorer=engine, top=top, seed=seed,
-            time_budget=max_time / 2 if max_time is not None else 60.0)
-        ranked = found.ranked()[:top]
+        ranked = solve(normalized, scorer=engine, top=top, seed=seed,
+                       time_budget=max_time / 2 if max_time is not None else 60.0
+                       ).ranked()[:top]
         result.candidates.extend(ranked)
         best = result.candidates.best()
         took = time.monotonic() - started
         spent += took
         result.stages.append(StageReport(
-            "Shuffled mark code", "substitution", ran=True,
-            seconds=took, candidates=len(ranked),
+            name, "substitution", ran=True, seconds=took, candidates=len(ranked),
             best_score=best.score if best else None,
             best_confidence=best.confidence() if best else None,
-            note=f"blocks of {shuffle.period} marks, {len(shuffle.groups)} units each",
+            note=note(shape),
         ))
         if best is not None and best.confidence() == "strong":
             return result
@@ -1014,7 +948,6 @@ def auto_solve(
 
     started = time.monotonic()
     deadline = started + max_time if max_time is not None else None
-    total_weight = sum(stage.weight for stage in plan) or 1.0
     #: Each stage's report beside the candidate its headline describes, so the
     #: table can be brought back into step if a cap is applied afterwards.
     reported: list[tuple[StageReport, Candidate]] = []

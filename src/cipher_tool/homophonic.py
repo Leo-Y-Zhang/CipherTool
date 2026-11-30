@@ -1,71 +1,11 @@
 """Homophonic substitution: many symbols, twenty-six letters.
 
-The cipher
-----------
-A homophonic substitution gives the commonest letters several symbols each, so
-that the flat frequency profile a solver looks for is never there. Fifty-two
-symbols onto twenty-six letters -- two apiece, a playing card per letter-half
--- is the classic shape, and it is what a deck-of-cards transcription turns
-out to be.
-
-``substitution.py`` cannot read it: its whole model is one cipher letter to
-one plain letter. ``polybius.py`` cannot read it either, for the reason its
-own docstring gives -- above twenty-six cells the mapping stops being a
-bijection and becomes a different cipher.
-
-The attack, and why the constraint IS the attack
-------------------------------------------------
-Simulated annealing over an assignment of symbols to letters, with two rules:
-
-* the number of symbols standing for each letter is **fixed** before the
-  search starts (the slot multiset), and
-* the only move is a **swap** of the letters on two symbols, which preserves
-  that multiset by construction.
-
-MEASURED 2026-08-18, with the constraint: 0.983 exact letters on a 52-symbol
-cipher from 400 units, and 0.901 on a 36-symbol one from 313 (at twelve
-restarts; six gives 0.856).
-
-What the constraint is FOR is not what it looks like. On genuine homophonic
-ciphertext the unconstrained search does no harm at all -- at 52/400, 52/600,
-36/313, 40/320 and 52/340 it matched or beat the constrained one, reaching
-1.000 exact letters. The constraint earns its keep on a stream that is NOT
-homophonic, which is the case that matters, because that is when a search
-manufactures a reading of something it cannot read. On 600 units of uniformly
-random cards, with no plaintext to find:
-
-    constrained     26 letters used, -2.179 per letter, labelled `weak`
-    UNCONSTRAINED    8 letters used, -1.248 per letter, labelled `promising`
-                    "SEEITSSESINILETSTATSSITSSITSSSTSEETSISASSITSLESS..."
-
-Under a quadgram model a five-letter language scores better per letter than
-English when nothing forbids it, and the free search walks off into IS, IT,
-AT, AN and AS and stays there -- scoring nearly a whole log unit per letter
-BETTER than the honest reading. Score alone cannot tell those two apart. A key
-that must spend a symbol on Z cannot become a key that only writes AEILNRST,
-and that is the entire defence.
-
-``constrain_slots=False`` exists so that ``tests/test_homophonic.py`` can
-watch that collapse happen. It changes the move set, not a constant.
-
-Honest limits
--------------
-* The search is annealing, not exhaustive. It says so in its diagnostics.
-* Below :data:`MIN_UNITS_PER_SYMBOL` units per symbol it refuses outright, and
-  below :data:`CONFIDENT_UNITS_PER_SYMBOL` it caps its own confidence at
-  ``promising``. The two measured recoveries sat at 9.1 and 9.5 units per
-  observed symbol; a search with more key freedom than the ciphertext can pay
-  for produces a fluent sentence that is not the plaintext.
-* **A fixed multiset that is WRONG cannot be climbed out of**, because no swap
-  can change it. MEASURED on a 32-symbol cipher of which only 28 symbols
-  occur in 260 units: 0.065, 0.000 and 0.850 exact letters at three seeds,
-  and the 0.000 run was labelled `promising`. Just above
-  :data:`MIN_SYMBOLS` the assumed multiset is most likely to be wrong and the
-  family is least distinguishable from a plain substitution. The
-  units-per-symbol gates do not see this, and nothing here pretends they do.
-* It does not repair a broken transcription. If the paired-symbol recogniser
-  reports that alternation breaks, every unit past the break is a fiction and
-  this module refuses rather than reading one.
+The commonest letters get several symbols each, flattening the frequencies.
+The attack is simulated annealing over symbol-to-letter assignments with the
+number of symbols per letter fixed in advance and swaps as the only move.
+That constraint is what stops the search manufacturing a fluent reading of a
+stream that is not homophonic at all. Method and measurements: ALGORITHMS.md,
+"Homophonic substitution".
 """
 
 from __future__ import annotations
@@ -468,9 +408,7 @@ def solve(
     return found
 
 
-# ---------------------------------------------------------------------------
-# Internals
-# ---------------------------------------------------------------------------
+# --- Internals ---
 
 
 def _units_from(

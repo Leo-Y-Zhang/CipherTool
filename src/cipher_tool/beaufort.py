@@ -1,75 +1,10 @@
 """Beaufort and variant Beaufort: the ciphers and the attack on both.
 
-Three periodic ciphers, one alphabet, three different sums
-----------------------------------------------------------
-All three of the classical periodic ciphers below take a short key, repeat it
-under the plaintext, and add or subtract letter values modulo 26. They differ
-only in the direction of the arithmetic, and that small difference changes how
-each one must be attacked.
-
-    Vigenere            C_i = (P_i + K_i) mod 26
-    variant Beaufort    C_i = (P_i - K_i) mod 26
-    Beaufort            C_i = (K_i - P_i) mod 26
-
-Beaufort is self-reciprocal (its own inverse)
----------------------------------------------
-Substitute the Beaufort rule into itself:
-
-    encrypt(encrypt(P)) = K - (K - P) = P   (mod 26)
-
-so encrypting a Beaufort ciphertext a second time with the same key returns
-the plaintext. One routine does both jobs, which is exactly why the cipher was
-convenient on a Royal Navy slide rule. Variant Beaufort is NOT self-reciprocal:
-its inverse is P_i = (C_i + K_i) mod 26, which is Vigenere encryption. Put
-another way, variant Beaufort encryption and Vigenere decryption are the same
-operation, and Beaufort is the only one of the three whose encryption and
-decryption routines coincide.
-
-Why the column attack needs care
---------------------------------
-Write the ciphertext into L columns, where column j holds every letter
-enciphered by key letter K_j. If L is the key length then each column was
-enciphered by a single fixed rule, so each column can be attacked on its own by
-letter frequency. That much is the same for all three ciphers. What is NOT the
-same is the rule inside a column:
-
-    Vigenere            P = C - K        a shift of the column by -K
-    variant Beaufort    P = C + K        a shift of the column by +K
-    Beaufort            P = K - C        a REFLECTION of the column, then +K
-
-The Beaufort case is not a shift at all: the map C -> K - C reverses the
-alphabet as well as moving it. A solver that assumes "each column is a Caesar
-shift, so try all 26 shifts and take the best chi-squared" therefore finds
-nothing on Beaufort ciphertext, because no shift of the column produces
-English -- the reflection has to be undone first. This module derives the
-column rule separately for each variant instead of reusing one shift solver,
-and ``tests/test_beaufort.py`` contains the experiment that observes the wrong
-solver failing on Beaufort text.
-
-Key length is found the same way for both
------------------------------------------
-The index of coincidence counts how often two letters drawn from a text agree.
-Any bijection of the alphabet -- a shift, a reflection, or both -- relabels
-letters without merging or splitting them, so it leaves every letter count
-intact under a permutation and therefore leaves IC unchanged. That is why
-:func:`cipher_tool.statistics.ic_by_period` works on Beaufort exactly as it
-works on Vigenere: at the true period every column is monoalphabetic and shows
-English-like IC (~0.067), and at a wrong period the columns mix alphabets and
-fall back towards random (~0.038). Kasiski works for the same reason: a
-repeated plaintext run that lands on the same key offset still gives an
-identical ciphertext run, whichever direction the arithmetic runs in.
-
-The attack in this module, in order
------------------------------------
-1. For every candidate key length, derive one key letter per column by
-   minimising chi-squared against English letter frequencies, using the
-   correct per-variant rule above.
-2. Score the resulting decryption with the order-3 English model.
-3. Take the most promising few and hill-climb the key letter by letter under
-   the n-gram score. Chi-squared uses single-letter statistics only, so it
-   misreads short columns; the n-gram model reads context and fixes the one or
-   two letters chi-squared usually gets wrong.
-4. Return every key length tried, for both variants, ranked together.
+Vigenere C = P + K, variant Beaufort C = P - K, Beaufort C = K - P (mod 26).
+Beaufort is its own inverse; variant Beaufort is Vigenere with the key
+negated. Both share Vigenere's periodic attack (key length, then one shift
+per column); only the arithmetic differs. Method and measurements:
+ALGORITHMS.md, "Beaufort and variant Beaufort".
 """
 
 from __future__ import annotations
@@ -118,9 +53,7 @@ _KEY_LABEL = {BEAUFORT: "beaufort", VARIANT: "variant-beaufort"}
 ENGLISH_THRESHOLD = -1.80
 
 
-# ---------------------------------------------------------------------------
-# Key handling
-# ---------------------------------------------------------------------------
+# --- Key handling ---
 
 
 def _require_key(key: str) -> str:
@@ -175,9 +108,7 @@ def _combine(text: str, key: str, operation: str) -> str:
     return from_numbers(out)
 
 
-# ---------------------------------------------------------------------------
-# The ciphers
-# ---------------------------------------------------------------------------
+# --- The ciphers ---
 
 
 def beaufort_encrypt(text: str, key: str) -> str:
@@ -242,9 +173,7 @@ def decrypt(text: str, key: str, *, variant: bool = False) -> str:
     return variant_decrypt(text, key) if variant else beaufort_decrypt(text, key)
 
 
-# ---------------------------------------------------------------------------
-# Column solving
-# ---------------------------------------------------------------------------
+# --- Column solving ---
 
 
 def _decrypt_values(
@@ -384,9 +313,7 @@ def _hill_climb(
     return current, best_score, sweeps, budget_hit
 
 
-# ---------------------------------------------------------------------------
-# The solver
-# ---------------------------------------------------------------------------
+# --- The solver ---
 
 
 def solve(

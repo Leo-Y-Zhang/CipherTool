@@ -1,52 +1,10 @@
 """The Nihilist cipher: a Polybius square plus a repeating additive key.
 
-The gap this closes
--------------------
-Three files in this repository already NAME the Nihilist cipher as a
-competition staple that arrives as digits. None of them could read one.
-``polybius`` reads a stream of single digits; ``encodings`` recognises number
-bases; neither can read *"97 26 57 58 105 68 57 69"*, because the tokens are
-whitespace-separated, of VARIABLE WIDTH, and run past 99.
-
-That is the fourth variant of a defect this project keeps rediscovering. The
-first three were: a numeric ciphertext read as an empty paste, "no letters"
-and "nothing pasted" printed identically, and a mixed letter/digit message
-having its digits stripped in silence. This one is the same shape again --
-the message is right there and the reader cannot see it -- and it costs
-2023 challenge 9B, 1,494 tokens of real competition material.
-
-How the cipher works
---------------------
-Both the plaintext letter and the key letter are looked up in the same 5x5
-Polybius square and written as a two-digit coordinate, row then column, each
-digit 1-5. The ciphertext number is their SUM::
-
-    ciphertext = (10 * row_p + col_p) + (10 * row_k + col_k)
-
-There is no carry between the digits, so the sums are not arbitrary: the tens
-digit runs 2..10 and the units digit runs 2..10 independently. Every value
-ending in 1, and every value ending in 11, is IMPOSSIBLE.
-
-Why it falls apart without a key
---------------------------------
-That impossibility is the whole attack, and it is a CONSTRAINT rather than a
-score, which is what makes it decisive rather than suggestive.
-
-Split the message by a candidate period. Every value in one class shares the
-same key coordinate ``k``, so ``value - k`` must be a valid coordinate for
-EVERY value in the class. Sweep ``k`` over the 25 coordinates and keep the
-ones that survive. A wrong period mixes key letters, the class spreads wider
-than any single ``k`` can cover, and NO ``k`` survives -- the period is
-excluded outright, not merely scored low.
-
-MEASURED on 2023 9B, periods 1 to 14: every period except 7 and its multiple
-14 left at least one class with zero feasible keys, and period 7 left exactly
-ONE feasible key in each of its seven classes. The key is not searched for; it
-is deduced.
-
-Subtracting it leaves a plain monoalphabetic substitution over 25 cells, which
-the substitution solver already handles, and that solve also recovers the
-square -- so the answer can be checked by hand, square and key word and all.
+Plaintext and key letters both become two-digit square coordinates and are
+added, giving whitespace-separated numbers of varying width that can run
+past 99. Each digit of a coordinate is 1-5, so some sums are impossible;
+that impossibility is a constraint, not a score, and it pins the key
+without one. Method: ALGORITHMS.md, "Nihilist".
 """
 
 from __future__ import annotations

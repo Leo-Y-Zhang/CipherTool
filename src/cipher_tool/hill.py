@@ -1,72 +1,10 @@
 """The Hill cipher: block substitution by matrix multiplication modulo 26.
 
-The cipher
-----------
-Lester Hill's 1929 cipher is the first classical cipher that is genuinely
-*polygraphic* in a linear-algebra sense. Fix a block size ``n`` and an
-``n x n`` matrix ``K`` of integers modulo 26. Cut the plaintext into blocks of
-``n`` letters, write each block as a column vector ``p`` of numbers (A=0 ...
-Z=25), and encipher it as
-
-    c = K p   (mod 26)
-
-Every ciphertext letter of a block therefore depends on *every* plaintext
-letter of that block. That is what makes Hill strong against the frequency
-attacks that break Caesar, affine and simple substitution: with n = 2 the
-single-letter distribution of the ciphertext is close to flat, because each
-ciphertext letter is a mixture of two plaintext letters.
-
-Decryption needs the matrix inverse modulo 26:
-
-    p = K^-1 c   (mod 26)
-
-and the whole difficulty of implementing Hill correctly is that "inverse"
-here means inverse in the ring of integers modulo 26, not inverse over the
-real numbers. See :func:`matrix_inverse`.
-
-Why 26 is an awkward modulus
-----------------------------
-26 = 2 x 13 is not prime, so the integers modulo 26 form a ring with zero
-divisors, not a field. A matrix ``M`` is invertible modulo 26 if and only if
-its determinant is a *unit* modulo 26, that is
-
-    gcd(det M, 26) = 1
-
-which, because the only prime factors of 26 are 2 and 13, means exactly:
-the determinant must be odd and must not be a multiple of 13. Twelve of the
-twenty-six residues qualify (1, 3, 5, 7, 9, 11, 15, 17, 19, 21, 23, 25).
-A matrix whose determinant is 0, 2, 13 or 24 has no inverse modulo 26 and is
-useless as a Hill key: :func:`matrix_inverse` raises
-:class:`NotInvertibleError` and names the offending determinant rather than
-quietly returning nonsense.
-
-The attacks implemented here
-----------------------------
-**Known plaintext.** This is the real break, and it is devastating. Hill is
-linear, so ``n`` matched plaintext/ciphertext blocks give ``n`` simultaneous
-vector equations that determine the key outright:
-
-    K P = C   =>   K = C P^-1   (mod 26)
-
-where ``P`` and ``C`` have the matched blocks as their columns. No searching
-is involved; the only thing that can go wrong is that the particular blocks
-chosen give a singular ``P``, and then we simply try different blocks. See
-:func:`known_plaintext_attack`.
-
-**Exhaustive search, 2 x 2 only.** With n = 2 there are 26^4 = 456,976
-matrices, of which 157,248 are invertible modulo 26. That is small enough to
-test every one of them, so :func:`solve` does exactly that and ranks the
-results. It is a two-stage search: a cheap digraph model shortlists keys, and
-the full order-3 model rescores the shortlist. See :func:`solve`.
-
-**Nothing else.** For n = 3 the space is 26^9 = 5,429,503,678,976 matrices
-and for n = 4 it is 26^16, which is roughly 4.4 x 10^22. Neither is
-searchable, by this toolkit or by anything else, so :func:`solve` refuses to
-pretend: with n >= 3 it returns no candidates and says in its notes that a
-crib or a supplied key is the only way in. Statistical attacks on 3 x 3 Hill
-(hill climbing on trigraph statistics) exist in the literature but need far
-more ciphertext than a competition round supplies, and we have not written
-one; claiming otherwise would be worse than useless.
+Cut the text into blocks of n letters and multiply each by an n x n key
+matrix: c = K p (mod 26). Decryption needs K's inverse mod 26, so K's
+determinant must be coprime with 26. Every ciphertext letter depends on the
+whole block, so letter frequencies are flattened. Method and measurements:
+ALGORITHMS.md, "Hill".
 """
 
 from __future__ import annotations
@@ -98,9 +36,7 @@ FILLER = "X"
 Matrix = list[list[int]]
 
 
-# ---------------------------------------------------------------------------
-# Errors
-# ---------------------------------------------------------------------------
+# --- Errors ---
 
 
 class NotInvertibleError(ValueError):
@@ -137,9 +73,7 @@ class NotInvertibleError(ValueError):
         super().__init__(message)
 
 
-# ---------------------------------------------------------------------------
-# Modular arithmetic
-# ---------------------------------------------------------------------------
+# --- Modular arithmetic ---
 
 
 def extended_gcd(a: int, b: int) -> tuple[int, int, int]:
@@ -203,9 +137,7 @@ def modular_inverse(a: int, m: int) -> int:
     return x % m
 
 
-# ---------------------------------------------------------------------------
-# Matrix basics, written out rather than imported
-# ---------------------------------------------------------------------------
+# --- Matrix basics, written out rather than imported ---
 
 
 def validate_matrix(
@@ -532,9 +464,7 @@ def is_invertible(
     return math.gcd(determinant(reduced, modulus), modulus) == 1
 
 
-# ---------------------------------------------------------------------------
-# Keys as text
-# ---------------------------------------------------------------------------
+# --- Keys as text ---
 
 
 def key_from_string(key: str, *, modulus: int = ALPHABET_SIZE) -> Matrix:
@@ -611,9 +541,7 @@ def describe_matrix(matrix: Sequence[Sequence[int]]) -> str:
     return f"key={matrix_to_string(reduced)} matrix=[{rows}]"
 
 
-# ---------------------------------------------------------------------------
-# Encryption and decryption
-# ---------------------------------------------------------------------------
+# --- Encryption and decryption ---
 
 
 def encrypt(
@@ -720,9 +648,7 @@ def _validate_filler(filler: str) -> str:
     return cleaned
 
 
-# ---------------------------------------------------------------------------
-# How big is the key space, really
-# ---------------------------------------------------------------------------
+# --- How big is the key space, really ---
 
 
 def search_space_size(size: int, modulus: int = ALPHABET_SIZE) -> int:
@@ -793,9 +719,7 @@ def brute_force_feasible(size: int) -> bool:
     return size == 2
 
 
-# ---------------------------------------------------------------------------
-# The real attack: known plaintext
-# ---------------------------------------------------------------------------
+# --- The real attack: known plaintext ---
 
 
 @dataclass(frozen=True)
@@ -1084,9 +1008,7 @@ def _block_selections(
             return
 
 
-# ---------------------------------------------------------------------------
-# Search machinery for the 2 x 2 exhaustive attack
-# ---------------------------------------------------------------------------
+# --- Search machinery for the 2 x 2 exhaustive attack ---
 
 
 class HillSearchResult(CandidateSet):
@@ -1164,9 +1086,7 @@ def _row_order(digraphs: Sequence[float]) -> list[int]:
     return sorted(range(len(digraphs)), key=lambda index: -digraphs[index])
 
 
-# ---------------------------------------------------------------------------
-# solve
-# ---------------------------------------------------------------------------
+# --- solve ---
 
 
 def solve(

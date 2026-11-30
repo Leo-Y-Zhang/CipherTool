@@ -468,10 +468,6 @@ class CandidateSet:
                 methods.append(candidate.method)
         return methods
 
-    def identity_candidates(self) -> list[Candidate]:
-        """Candidates whose key did nothing, leaving the input unchanged."""
-        return [c for c in self._items if self.is_identity(c)]
-
     def looks_unencrypted(self) -> bool:
         """True when the best candidate simply handed the input back.
 
@@ -482,9 +478,7 @@ class CandidateSet:
         return best is not None and self.is_identity(best)
 
 
-# ---------------------------------------------------------------------------
-# Rendering
-# ---------------------------------------------------------------------------
+# --- Rendering ---
 
 _UNCERTAINTY_NOTE = (
     "These are ranked guesses from a statistical search, not conclusions. "
