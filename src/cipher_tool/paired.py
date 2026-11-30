@@ -1,39 +1,10 @@
 """Recognise a paired-alphabet (fractionating) symbol stream.
 
-What this module is for
------------------------
-Some ciphertexts are not written in letters at all. They are written in
-*pairs* of symbols drawn from two disjoint alphabets -- a rank and a suit, a
-row and a column, ADFGVX-style coordinates -- so that two symbols stand for
-one cell. Reading such a stream a symbol at a time gives nonsense, and reading
-only the letters in it gives worse than nonsense: a shorter, mutilated message
-that still scores well enough for a substitution solver to answer confidently.
-
-What this module is NOT
------------------------
-It is a **recogniser, not a solver**. It produces no plaintext, it is not an
-``auto`` stage, and it never edits the stream. Everything it returns is
-descriptive, and the description is written to be safe to print at a person
-who has just been refused an answer.
-
-The honesty rules it is built to keep
--------------------------------------
-1. **One class of size one is a separator, not an alphabet.** ``A1B1C1D1``
-   alternates perfectly and carries no structure at all. Selling that as a
-   paired alphabet would be a confident wrong description, which is the exact
-   failure this module exists to prevent.
-2. **A single transcription slip is reported, never repaired.** Hand-copied
-   competition material routinely loses one symbol; refusing on that would
-   make the recogniser useless, and fixing it would mean inventing a symbol.
-   So the break index is reported and the stream is handed back untouched.
-3. **The claim is falsifiable.** When it does detect, it shuffles the same
-   symbol multiset a fixed number of times and reports what fraction of the
-   shuffles alternate too. Expected zero. That number is what separates "these
-   symbols alternate" from "these symbols happen to be of two kinds".
-
-Cost is linear in the stream at each level, plus ``control_trials`` linear
-passes for the control. Nothing here is quadratic: the single-slip answer
-comes out of one forward and one backward pass, not a search over cut points.
+Some ciphertexts are pairs of symbols from two disjoint alphabets (rank and
+suit, row and column). This is a recogniser, not a solver: it produces no
+plaintext and never edits the stream, and a class of size one is treated as
+a separator, not an alphabet. Method: ALGORITHMS.md, "Paired-symbol
+recognition".
 """
 
 from __future__ import annotations

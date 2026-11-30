@@ -1,44 +1,10 @@
 """A Polybius square whose two coordinates are written as two BLOCKS.
 
-The gap this closes
--------------------
-An ordinary Polybius ciphertext interleaves the coordinates: row, column, row,
-column. This one does not. It writes **every row coordinate first, and then
-every column coordinate**, so the two halves of the message are the two rows
-of the fractionation table read one after the other. Nothing in the toolkit
-paired symbols that way, so 2024 challenge 8B -- 3,025 digits over five
-symbols -- survived the Polybius square search, bifid at every period 2 to 30,
-an ADFGX-style columnar at every width 2 to 12, and the whole pipeline at deep
-effort, always at `weak`.
-
-The same construction appears in 2024 7B, written in two alphabets (rows
-``a``-``e``, columns ``1``-``5``), under the title *"Sometimes you need to
-look at something from a different angle to understand it"*, which is a hint
-about geometry rather than about keys.
-
-Why it can be found without a key
----------------------------------
-Score the pairing, not the letters. Take the share of the message held by its
-ten commonest cell bigrams, or equivalently the index of coincidence of the
-cells: a substitution renames cells and cannot move either, while a WRONG
-pairing produces cells that are not letters at all and both collapse towards
-uniform.
-
-And the search is tiny, which is what makes the finding safe. In a true split
-fractionation the two halves each hold one coordinate per letter, so they are
-the same length: the split can only be at the middle, give or take a stray
-symbol. There is no wide sweep to go fishing in.
-
-MEASURED. On 2024 8B the split at 1,513 gives cell index of coincidence
-**0.0663** and top-ten bigram share **0.1880**. The reference is 2023 8B, an
-ordinary Polybius already solved and graded against its published decrypt:
-0.0692 and 0.1844. They are the same numbers.
-
-And the negative control, which is the part that matters: swept over ALL 2,600
-split positions rather than just the middle, 2023 8B's best split scores 0.0436
-against a median of 0.0409 -- the sweep finds nothing on a message that is not
-seriated -- while 2024 8B's true split stands 0.0213 clear of the best of every
-other split in the message. One position, no plateau, no second candidate.
+Every row coordinate first, then every column coordinate (2024 8B, 3,025
+digits; 2024 7B in two alphabets). The split point is found without a key
+by scoring the pairing: the right split gives cells with an English-like
+index of coincidence; then the cells are solved as a substitution. Method
+and measurements: ALGORITHMS.md, "Polybius with split coordinates".
 """
 
 from __future__ import annotations

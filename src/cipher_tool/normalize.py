@@ -1,44 +1,11 @@
 """Input normalisation for ciphertext.
 
-Design rule that everything else in the toolkit depends on:
-
-    The original text is never destroyed, and whitespace in the input is
-    never treated as evidence about plaintext word boundaries.
-
-Competition ciphertext is usually printed in five-letter groups. Those groups
-are a transcription convenience, not information about the plaintext. Several
-classical attacks would be badly misled by treating them as words, so this
-module keeps two parallel views of the input:
-
-* ``original``      -- exactly what the user gave us, byte for byte, less any
-  byte-order mark (an encoding artefact, not part of the message).
-* ``letters_only``  -- uppercase A-Z with everything else removed.
-
-A position map ties the two together so a recovered plaintext can be re-laid
-into the original layout for human reading.
-
-There is a third view, added later and for a different reason: ``symbols``,
-the uppercase A-Z *and* 0-9 stream, with an :class:`Inventory` counting what
-each character of the input was. The letters-only view is a filter, and a
-filter that cannot say what it removed lets the toolkit describe its own
-leftovers as though they were the message. MEASURED on a real paste of 1,251
-alphanumeric symbols, 891 of them letters: the screen said "Read 891 letters",
-solved the wreckage as a monoalphabetic substitution and offered it as an
-answer. Nothing on that screen was false; nothing on it was the truth either.
-
-And a fourth, ``marks``, for the same reason one more time. A-Z and 0-9 are not
-the only notations a message can be written in: 2024 challenge 9B is 12,935
-characters of ``|`` ``/`` and ``\\``, which are none of them letters or digits,
-so the symbol stream was empty and the paste screen announced "Read 0 symbols"
-over a full page of ciphertext. The rule that resolves it is narrow, because
-punctuation in an ordinary paste really is layout and reporting it would be
-noise:
-
-    Marks are layout while a symbol stream exists, and are the message when
-    none does.
-
-An inventory that was never measured is all zeroes, so it has no marks either
-and takes exactly the path it always did.
+Design rule everything else depends on: the original text is never
+destroyed, and whitespace in the input is never treated as evidence about
+plaintext word boundaries (five-letter groups are a printing convention).
+Letters, digits and other mark symbols are kept as separate views, so a
+stream of ``|`` ``/`` ``\\`` (2024 9B) is read rather than reported empty.
+Method: ALGORITHMS.md, "Normalisation".
 """
 
 from __future__ import annotations

@@ -1,37 +1,11 @@
 """A substitution under a periodic shift: line the columns up, then substitute.
 
-The gap this closes
--------------------
-2017 challenge 6B is 2,238 letters that read as polyalphabetic (index of
-coincidence 0.042) and came back `weak` from every stage. Against its published
-decrypt, at period 15 EVERY column is the same substitution of the plaintext,
-an affine one (c = 7p + b), each with its own shift. Vigenere assumes the
-plain alphabet is in order, so it could not read it; the substitution climber
-sees fifteen alphabets at once and cannot either.
-
-The attack
-----------
-1. **The period** is the smallest one whose columns have an English index of
-   coincidence (0.065 on 6B at 15 and 30, about 0.049 elsewhere).
-2. **The shifts.** Because every column is the same alphabet moved along, the
-   letter counts of column j are the counts of column 0 rotated by the
-   difference of their shifts. That rotation is the one that maximises the
-   dot product of the two count vectors; each column is then re-aligned
-   against the sum of all the others, which is steadier than column 0 alone.
-3. **One substitution.** Subtracting each column's shift leaves a single
-   monoalphabetic substitution of the plaintext, and the existing climber
-   reads it.
-
-Any plain alphabet works, not only an affine one: this is the Quagmire I
-construction (keyed plain alphabet, straight cipher alphabet) as well. A plain
-Vigenere would pass too, as the case where the alphabet is in order, and is
-refused on purpose: its aligned text is English under one Caesar shift, the
-Vigenere stage reads it exactly, and the substitution climb's near-miss
-(99.5% on 2017 6A, 99.8% on 2023 8A) outranked that exact reading.
-
-It refuses cheaply: a monoalphabetic text is turned away by its own index of
-coincidence, and a text with no period at or below :data:`MAX_PERIOD` whose
-columns read as English is turned away before any work.
+2017 6B (2,238 letters, index of coincidence 0.042): at period 15 every
+column is the same alphabet shifted. The period is the smallest whose
+columns read like English by index of coincidence; the shifts line the
+columns up by their letter counts; one substitution is then left. Any plain
+alphabet works (Quagmire I as well). Method and measurements: ALGORITHMS.md,
+"A substitution under a periodic shift".
 """
 
 from __future__ import annotations

@@ -1,48 +1,12 @@
 """ADFGVX and ADFGX: fractionation followed by transposition.
 
-The German army cipher of 1918, and the one classical cipher in this toolkit
-that is genuinely two ciphers stacked. Every plaintext letter is looked up in
-a keyed Polybius square and replaced by its ROW and COLUMN labels, so the
-message doubles in length and ends up written in six letters -- A, D, F, G, V
-and X, chosen because they are far apart in Morse and hard to mishear. The
-symbol stream is then columnar-transposed under a second keyword.
-
-That combination is what made it strong. The fractionation alone is a
-monoalphabetic substitution and falls to letter frequencies; the
-transposition alone leaves the letters untouched and falls to column-pair
-statistics. Stacked, each hides the other: the transposition tears every cell
-in half and scatters the halves, so frequency analysis sees nothing, and the
-fractionation destroys the letter statistics that a transposition attack
-needs.
-
-Attacking it
-------------
-Undo the transposition FIRST, and score a candidate column order by the index
-of coincidence of the symbols *paired up two at a time*. When the order is
-right, the pairs are the original square cells, so their distribution is the
-distribution of English letters -- lumpy, IC near 0.067. When it is wrong,
-the pairs straddle cell boundaries and average out towards flat, IC near
-0.040 for a 36-cell square. MEASURED on a 600-letter message: 0.0678 against
-0.0398. That is a wide, cheap signal, and crucially it needs no knowledge of
-the square at all.
-
-It has one blind spot, and it must be handled rather than hoped away: the
-index of coincidence is a property of the multiset of pairs, so it cannot see
-their ORDER. Several column orders produce the same pairs in different
-sequences and score identically. Measured on that message, twelve orders tied
-at the maximum -- and the true one was among them, with a clear gap of 0.0124
-to the next distinct value. So the sweep does not pick a winner; it hands the
-whole tied set on.
-
-Breaking the tie is then free, because what is left IS a monoalphabetic
-substitution: map each distinct cell to a letter and the message becomes an
-ordinary substitution cipher, which this toolkit already solves well. The
-order that yields the most English-looking plaintext wins, and the mapping it
-found reconstructs the square.
-
-So no new cryptanalysis is invented here. The work is in cutting the problem
-at the joint: an IC sweep that ignores the square, then the existing
-substitution climber that ignores the transposition.
+Each letter becomes its row and column labels in a keyed square, and the
+label stream is then put through a columnar transposition. The attack undoes
+the transposition first, scoring each column order by the index of
+coincidence of the symbols paired two at a time. That score cannot see the
+order of the pairs, so several orders tie; the whole tied set is passed on,
+and solving each as a substitution breaks the tie and rebuilds the square.
+Method and measurements: ALGORITHMS.md, "ADFGVX and ADFGX".
 """
 
 from __future__ import annotations

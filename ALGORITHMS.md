@@ -505,6 +505,41 @@ one side and well clear of every observed collapse on the other.
 
 # Part 2: Substitution ciphers
 
+## The auto pipeline (`auto.py`)
+
+### What it does
+Runs the cheap diagnostics first, then the cheap attacks, then the expensive
+searches, collecting every candidate into one ranked list. It reports what it
+tried, what it found, and -- just as importantly -- what it did not get round
+to.
+
+### Two design decisions worth knowing about
+**Statistics choose the ORDER, not the shortlist.** It is tempting to read
+the Index of Coincidence, conclude "this is polyalphabetic", and skip the
+substitution solver entirely. We do not do that. The heuristics in
+``statistics.py`` are frequently wrong, especially on short texts, and a
+pipeline that acts on a wrong guess produces confident nonsense. Instead the
+statistics move the most plausible families to the front of the queue, so
+that when a time budget runs out the work that got done is the work most
+likely to matter. Everything appropriate to the effort level is still tried
+if there is time.
+
+**Nothing is hidden.** Every stage appears in the report with its outcome:
+solved-looking, nothing found, skipped for effort level, or cut short by the
+clock. A stage that never ran is stated, not omitted -- otherwise the report
+reads as "we tried everything" when it did not.
+
+### Effort levels
+``fast``   -- seconds. Cheap ciphers plus a shallow substitution and Vigenere
+              pass. Use this first, always.
+``normal`` -- tens of seconds. Adds Beaufort, autokey, the full transposition
+              family, Bifid, Polybius and keyword recovery.
+``deep``   -- minutes. Adds Playfair hill climbing and the Hill 2x2 brute
+              force, and multiplies the search effort of everything else.
+
+``max_time`` overrides all of it: stages run in order until the clock runs
+out, and the rest are reported as skipped.
+
 ## Caesar shift (`caesar.py`)
 
 Every letter moves the same number of places along the alphabet:
@@ -2987,6 +3022,48 @@ Width 12 scored 0.0651 against width 6's 0.0661 on the same message, because
 splitting each real column in half leaves the key phase intact in each half.
 The smallest shape within a whisker of the best is the answer, as with a
 Vigenere key length.
+
+## Undoing a block permutation under another cipher (`unscramble.py`)
+
+### The gap this closes
+The toolkit could already solve a substitution, and could already solve a
+transposition. It could not solve one applied to the other. 2025 challenge 6A
+was exactly that -- a monoalphabetic substitution whose letters had then been
+shuffled in blocks of four -- and it survived the substitution solver at every
+effort level, correctly reported as ``weak`` for five minutes of search.
+
+### Why it can be attacked without the key
+The trick is to score the ORDER of the letters with a statistic that does not
+care what the letters are called. Take the share of the text held by its ten
+commonest bigrams:
+
+* a substitution RELABELS letters, so it permutes the names of the bigrams and
+  leaves every count untouched -- the statistic does not move;
+* a transposition MOVES letters, so it destroys adjacency -- the statistic
+  collapses.
+
+So the statistic isolates the transposition, and the transposition can be
+stripped off **before** anything is known about the cipher underneath. That is
+what makes this cheap enough to run on every paste: the search is over block
+permutations only, never over keys.
+
+Measured on 2025 6A: 13.09% as received, 18.53% once the period-4 permutation
+``(0, 3, 2, 1)`` is undone, against 18.27% for 5B -- a confirmed monoalphabetic
+solve of comparable length. The un-permuted text then solves ``strong`` on the
+first try.
+
+### The honesty rule this module exists to keep
+**An exhaustive search over ``w!`` orders will ALWAYS find one that scores above
+average.** Reporting the best of 40,320 arrangements as a discovery is how a
+search manufactures a finding. So every width is scored against its OWN null
+control: the identical exhaustive search run over a SHUFFLE of the same
+letters. A width is only reported when it beats its control by
+``MINIMUM_GAP`` -- beating the raw text is explicitly not the bar.
+
+This was not theoretical. On the first pass over 6A an unkeyed columnar search
+returned width 3 as its best hit, "beating" the raw text -- and the shuffle
+control scored higher still. Without the control that would have been filed as
+the answer.
 
 ## Hexadecimal (`encodings.py`)
 

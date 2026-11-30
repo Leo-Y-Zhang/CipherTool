@@ -1,39 +1,10 @@
 """Ciphertext statistics and the heuristic cipher-family report.
 
-Everything in this module is a *measurement*. The one place we draw
-conclusions -- :func:`cipher_family_hypotheses` -- returns clearly labelled
-heuristics with the evidence attached, and never says a cipher has been
-identified.
-
-The two workhorse measurements
-------------------------------
-**Index of Coincidence.** The probability that two letters picked at random
-from the text (without replacement) are the same letter:
-
-    IC = sum over letters of  n_i * (n_i - 1)  /  (N * (N - 1))
-
-For a flat distribution over 26 letters IC = 1/26 = 0.0385. English prose is
-lumpy, so IC is about 0.0667. The crucial property is that a *monoalphabetic*
-cipher only relabels letters, so it leaves IC untouched; a *polyalphabetic*
-cipher spreads each plaintext letter across several cipher letters and pulls
-IC towards 0.0385. IC is therefore the first question to ask of any text.
-
-**Chi-squared against English.** How far the letter distribution is from
-English:
-
-    chi2 = sum over letters of  (observed_i - expected_i)^2 / expected_i
-
-A transposition cipher only reorders letters, so its letter frequencies are
-*exactly* those of the plaintext and chi2 is small. A substitution cipher has
-an English-like IC but a scrambled distribution, so chi2 is large. Comparing
-IC and chi2 together separates the two families -- which is the single most
-useful thing the analyse report does.
-
-**Kasiski.** If a repeated plaintext string happens to line up with the same
-part of a repeating key, it enciphers to the same ciphertext string. So the
-distance between two identical ciphertext runs is likely to be a multiple of
-the key length. Collect those distances, factorise them, and the factor that
-turns up most often is the prime suspect for the key length.
+Everything here is a measurement (letter counts, index of coincidence,
+chi-squared against English, periodic and repeat statistics). The one place
+conclusions are drawn, ``cipher_family_hypotheses``, returns labelled
+heuristics with their evidence and never claims a cipher is identified.
+Method: ALGORITHMS.md, "Statistics".
 """
 
 from __future__ import annotations

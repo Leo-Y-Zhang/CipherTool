@@ -1,40 +1,10 @@
 """The cross-solver pipeline behind ``cipher_tool auto``.
 
-What it does
-------------
-Runs the cheap diagnostics first, then the cheap attacks, then the expensive
-searches, collecting every candidate into one ranked list. It reports what it
-tried, what it found, and -- just as importantly -- what it did not get round
-to.
-
-Two design decisions worth knowing about
-----------------------------------------
-**Statistics choose the ORDER, not the shortlist.** It is tempting to read
-the Index of Coincidence, conclude "this is polyalphabetic", and skip the
-substitution solver entirely. We do not do that. The heuristics in
-``statistics.py`` are frequently wrong, especially on short texts, and a
-pipeline that acts on a wrong guess produces confident nonsense. Instead the
-statistics move the most plausible families to the front of the queue, so
-that when a time budget runs out the work that got done is the work most
-likely to matter. Everything appropriate to the effort level is still tried
-if there is time.
-
-**Nothing is hidden.** Every stage appears in the report with its outcome:
-solved-looking, nothing found, skipped for effort level, or cut short by the
-clock. A stage that never ran is stated, not omitted -- otherwise the report
-reads as "we tried everything" when it did not.
-
-Effort levels
--------------
-``fast``   -- seconds. Cheap ciphers plus a shallow substitution and Vigenere
-              pass. Use this first, always.
-``normal`` -- tens of seconds. Adds Beaufort, autokey, the full transposition
-              family, Bifid, Polybius and keyword recovery.
-``deep``   -- minutes. Adds Playfair hill climbing and the Hill 2x2 brute
-              force, and multiplies the search effort of everything else.
-
-``max_time`` overrides all of it: stages run in order until the clock runs
-out, and the rest are reported as skipped.
+Cheap diagnostics, then cheap attacks, then expensive searches, all ranked in
+one list. Statistics choose the order of the stages, never the shortlist,
+and every stage appears in the report with its outcome, including ones that
+were skipped or cut short by the clock. Design notes: ALGORITHMS.md, "The
+auto pipeline".
 """
 
 from __future__ import annotations
