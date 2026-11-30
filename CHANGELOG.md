@@ -12,6 +12,15 @@ nothing to publish to.
 Add entries here as you work. Suggested headings: `Added`, `Changed`,
 `Fixed`, `Removed`.
 
+### Changed
+
+- **The Bifid square climb steps about 2.6 times faster.** Decrypting was
+  1.0 ms of each 1.4 ms step on 2016 7B's 1,639 letters. Which cipher letter
+  and coordinate feed each plaintext letter depends only on the period, so it
+  is planned once and each step is table lookups (0.14 ms; identical output,
+  checked on 60 random squares, periods and lengths). 2016 7B under six
+  parallel jobs: 2 of 4 runs `strong` before, 6 of 6 after.
+
 ### Fixed
 
 - **Morse is read first, then the letters are solved.** A paste of dots,

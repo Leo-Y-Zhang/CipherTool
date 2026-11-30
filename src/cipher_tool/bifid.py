@@ -412,6 +412,42 @@ CLIMB_START_TEMPERATURE = 8.0
 METHOD_UNKNOWN_SQUARE = "Bifid (square recovered by search)"
 
 
+def _decrypt_plan(letters: str, period: int):
+    """Where each plaintext letter's row and column come from, for this period.
+
+    Bifid decryption writes every cipher letter of a block as its (row,
+    column), reads the 2L coordinates as one stream, and takes the first L as
+    plaintext rows and the last L as plaintext columns. Which cipher letter
+    and which of its two coordinates feed each plaintext letter depends only
+    on the period and the length, not on the square, so it is worked out once.
+    Returns ``(letter_indices, plan)`` where each plan entry is
+    ``(row_source, row_is_column, column_source, column_is_column)``, or None
+    when a letter is outside the square (the reference decrypt handles that).
+    """
+    try:
+        indices = [SQUARE_ALPHABET.index(c) for c in letters]
+    except ValueError:
+        return None
+    size = period if period else len(letters)
+    plan = []
+    for start in range(0, len(letters), size):
+        length = min(size, len(letters) - start)
+        for i in range(length):
+            column = length + i
+            plan.append((start + i // 2, i % 2, start + column // 2, column % 2))
+    return indices, plan
+
+
+def _planned_decrypt(prepared, cells: str) -> str:
+    """Decrypt with a plan from :func:`_decrypt_plan` and a 25-cell square."""
+    indices, plan = prepared
+    where = [0] * 25
+    for cell, letter in enumerate(cells):
+        where[SQUARE_ALPHABET.index(letter)] = cell
+    coords = [divmod(where[i], 5) for i in indices]
+    return "".join(cells[5 * coords[a][u] + coords[b][v]] for a, u, b, v in plan)
+
+
 def _climb_square(
     letters: str,
     period: int,
@@ -431,7 +467,14 @@ def _climb_square(
     cells = list(SQUARE_ALPHABET)
     generator.shuffle(cells)
 
+    # Planned once: the decrypt was about 1.0 ms of each 1.4 ms step on 2016
+    # 7B's 1,639 letters, and under load a climb that steps faster is the
+    # difference between `strong` and `promising`.
+    prepared = _decrypt_plan(letters, period)
+
     def score_of() -> float:
+        if prepared is not None:
+            return engine.score(_planned_decrypt(prepared, "".join(cells)))
         try:
             return engine.score(decrypt(letters, PolybiusSquare("".join(cells)),
                                         period))

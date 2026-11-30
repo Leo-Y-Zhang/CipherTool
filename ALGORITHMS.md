@@ -2169,6 +2169,11 @@ digraph ciphers, which need pairs; a substitution of English keeps an English
 index of coincidence. Before this, a deep run's ordinary share never reached
 the square and 2016 7B came back `weak`.
 
+Each climb step decrypts the whole message. Which cipher letter and which of
+its coordinates feed each plaintext letter depends only on the period and the
+length, so `_decrypt_plan` works that out once and `_planned_decrypt` is table
+lookups: 0.14 ms against 1.0 ms on 1,639 letters, with identical output.
+
 The Four-square stage gets the same treatment on its own shape test (even
 length, all 25 letters, a doubled pair, which Playfair never makes) with a
 fractionated index of coincidence: first, with a third of the budget. 2023
