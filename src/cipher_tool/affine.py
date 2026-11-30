@@ -1,80 +1,9 @@
 """Affine cipher: E(x) = (a*x + b) mod 26, and its exhaustive attack.
 
-The cipher
-----------
-Number the letters A..Z as 0..25. The affine cipher multiplies and then adds:
-
-    E(x) = (a * x + b) mod 26
-
-It contains two ciphers this toolkit implements separately:
-
-* a = 1 gives E(x) = x + b, which is exactly Caesar with shift b;
-* a = 25, b = 25 gives E(x) = -x - 1 = 25 - x, which is exactly Atbash.
-
-Why a must be coprime with 26
------------------------------
-Encryption is only useful if it can be undone, which means E must be a
-bijection on the 26 letters. Multiplication by a is a bijection modulo 26
-exactly when gcd(a, 26) = 1. To see why it fails otherwise, let
-d = gcd(a, 26) > 1. Then
-
-    a * (x + 26/d) = a*x + 26 * (a/d) = a*x   (mod 26)
-
-so x and x + 26/d encipher to the same letter and the cipher collapses two
-plaintext letters onto one ciphertext letter. Concretely, a = 2 sends both x
-and x + 13 to the same place (2x + 26 = 2x mod 26), and a = 13 sends x and
-x + 2 to the same place. Since 26 = 2 * 13, the multipliers that fail are the
-even ones and 13, leaving 12 usable values of a:
-
-    1, 3, 5, 7, 9, 11, 15, 17, 19, 21, 23, 25
-
-The key space is therefore 12 * 26 = 312 keys (311 useful ones; a = 1, b = 0
-is the identity). That is small enough to try exhaustively, which is what
-:func:`solve` does.
-
-Decryption, and the extended Euclidean algorithm
-------------------------------------------------
-To invert y = a*x + b we need a number a_inv with a * a_inv = 1 (mod 26),
-because then
-
-    a_inv * (y - b) = a_inv * a * x = x   (mod 26)
-
-so D(y) = a_inv * (y - b) mod 26.
-
-We compute a_inv ourselves rather than calling ``pow(a, -1, 26)``, because the
-algorithm that finds it is also the proof that it exists. Ordinary Euclid
-finds gcd(a, m) by repeatedly replacing the pair (r_prev, r) with
-(r, r_prev mod r) until the remainder is 0. The extended version additionally
-remembers how every remainder is built out of the two original numbers,
-maintaining at each step a coefficient s with
-
-    a * s + m * t = r
-
-for the current remainder r. It starts from the two trivial identities
-
-    a * 1 + m * 0 = a        (remainder a, coefficient s = 1)
-    a * 0 + m * 1 = m        (remainder m, coefficient s = 0)
-
-and then applies to the coefficients exactly the same subtraction it applies
-to the remainders: if r_next = r_prev - q * r then s_next = s_prev - q * s.
-When the remainder hits 0, the previous remainder is gcd(a, m) and its
-coefficient s satisfies a * s + m * t = gcd(a, m). If the gcd is 1 then
-
-    a * s = 1 - m * t
-
-and since m * t vanishes modulo m, a * s leaves remainder 1 modulo m. So
-s mod m is the inverse. If the gcd is not 1 there is no inverse at all, and
-the same computation tells us so -- which is why :func:`modular_inverse` can
-raise a truthful error instead of guessing.
-
-The attack
-----------
-Brute force over all 312 keys, ranked by the n-gram model with chi-squared
-against English letter frequencies reported alongside as a second, order-blind
-signal. No frequency shortcut is needed at this size, and a shortcut would
-only add a failure mode: an exhaustive search cannot miss the key, so if the
-best candidate still reads as nonsense then the text is not an affine cipher,
-and that is a finding worth reporting rather than hiding.
+a must be coprime with 26 (12 values), so there are 312 keys and every one
+is tried. Decryption uses a's inverse mod 26, computed by the extended
+Euclidean algorithm. a = 1 is Caesar; a = b = 25 is Atbash. Method:
+ALGORITHMS.md, "Affine".
 """
 
 from __future__ import annotations

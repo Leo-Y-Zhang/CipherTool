@@ -1,83 +1,11 @@
 """Columnar transposition: complete, incomplete (ragged) and double, with an
 attack built on column-pair statistics.
 
-The cipher
-----------
-Write the plaintext into a grid row by row under a keyword, then read the
-columns out in the alphabetical order of the keyword's letters::
-
-    keyword  Z E B R A S          read order: A(4) B(2) E(1) R(3) S(5) Z(0)
-    column   0 1 2 3 4 5
-
-             W E A R E D
-             I S C O V E
-             R E D F L E
-             E A T O N C
-             E
-
-    ciphertext = EVLN + ACDT + ESEA + ROFO + DEEC + WIREE
-               = EVLNACDTESEAROFODEECWIREE
-
-Twenty-five letters do not fill a six-wide grid, so the last row is short.
-That *ragged* last row is the whole difficulty of the cipher and the place
-almost every implementation goes wrong: see :func:`column_lengths`.
-
-The permutation
----------------
-:func:`key_order` turns a keyword into the order the columns are read. Ties
-between repeated keyword letters are broken left to right, so ``BANANA``
-gives ``(1, 3, 5, 0, 2, 4)``: the A in position 1 is read before the A in
-position 3, and both before the B. That is the usual convention, but it is a
-convention -- a keyword with repeats is ambiguous unless you state it, so
-this module states it and tests it.
-
-Variants implemented here, all of which turn up in the competition:
-
-* incomplete (ragged) columnar, the default: no padding, short last row;
-* complete columnar: pad to a full rectangle with a filler letter first;
-* double columnar: encipher, then encipher the result under a second key.
-  Two passes destroy the neat column structure that makes a single pass
-  breakable, which is exactly why it was used in the field.
-
-The attack
-----------
-Only the order of the letters is unknown, so the search is over permutations
-of the columns, and the scoring insight is this: *in the plaintext grid,
-neighbouring columns sit next to each other on every row*. If we guess the
-column widths, we can cut the ciphertext into blocks and ask, for each
-ordered pair of blocks (x, y), how English the pairs of letters
-
-    x[0]y[0], x[1]y[1], x[2]y[2], ...
-
-look. Summing the bigram log probabilities down the pair gives an adjacency
-score A(x, y) = "how well does block y read as the column immediately to the
-right of block x". The score of a whole arrangement is then the sum of A over
-consecutive columns, plus one wrap term for the join from the end of each row
-to the start of the next. That reduces scoring an arrangement from "score
-several hundred letters" to "add up ``columns`` numbers", which is what makes
-an exhaustive search over 8! = 40320 permutations cheap.
-
-Two subtleties are handled explicitly rather than ignored:
-
-* **Which blocks are long?** With a ragged last row the ciphertext blocks do
-  not all have the same length, and the length of a block depends on which
-  *grid* column it came from -- which is precisely what we are trying to
-  work out. So the search enumerates the possible patterns of long and short
-  blocks (``C(columns, remainder)`` of them), and within each pattern the
-  block boundaries are fixed and known. Summed over patterns this is still
-  exactly ``columns!`` arrangements, only reorganised so that the arithmetic
-  is well defined.
-* **Beyond 8 columns** an exhaustive search stops being cheap (9! = 362880
-  arrangements per pattern set), so the search falls back to a greedy chain:
-  start from a block, repeatedly append whichever unused block has the best
-  adjacency score with the current tail, then improve the chain by swapping
-  pairs of columns while any swap helps, with extra randomised restarts.
-  Greedy is not guaranteed to find the best arrangement; when it is used the
-  candidates say so in their diagnostics.
-
-The adjacency score is only a filter. Every arrangement it likes is decrypted
-properly with :func:`decrypt` and re-scored with the full English model, so
-the ranking the caller sees never depends on the shortcut.
+Write the text in rows under a keyword and read the columns in the keyword's
+alphabetical order. The attack scores how well each pair of columns reads
+side by side, then orders the columns: exhaustively up to the effort
+ceiling (9 columns, 9! orders), and by a greedy chain with swap polishing
+beyond it. Method and measurements: ALGORITHMS.md, "Columnar transposition".
 """
 
 from __future__ import annotations
