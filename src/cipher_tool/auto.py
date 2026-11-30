@@ -771,67 +771,35 @@ def auto_solve(
         if layered is not None:
             return layered
 
-    if bitplanes.detect(normalized) is not None:
-        # Exact recognition (every plane of a word the same length), and a
-        # three-mark stream that would otherwise go to Trifid: 2016 8B did.
+    # Mark codes that also pass for a ternary stream, so each is checked
+    # before Trifid: 2016 8B (bit-plane words), 2024 9B (six marks a letter,
+    # read in threes) and 2024 10B (three-mark units shuffled in blocks) all
+    # went to Trifid and failed.
+    routes = (
+        ("Bit-plane word code", bitplanes.detect, bitplanes.solve,
+         lambda _: "each word written one bit position at a time"),
+        ("Fixed-length code", fixed_codes.readings, fixed_codes.solve,
+         lambda _: "equal-length mark codes read as letters"),
+        ("Shuffled mark code", shuffled_units.detect, shuffled_units.solve,
+         lambda s: f"blocks of {s.period} marks, {len(s.groups)} units each"),
+    )
+    for name, detect, solve, note in routes:
+        shape = detect(normalized)
+        if not shape:
+            continue
         started = time.monotonic()
-        found = bitplanes.solve(
-            normalized, scorer=engine, top=top, seed=seed,
-            time_budget=max_time / 2 if max_time is not None else 60.0)
-        ranked = found.ranked()[:top]
-        result.candidates.extend(ranked)
-        best = result.candidates.best()
-        spent = time.monotonic() - started
-        result.stages.append(StageReport(
-            "Bit-plane word code", "substitution", ran=True,
-            seconds=spent, candidates=len(ranked),
-            best_score=best.score if best else None,
-            best_confidence=best.confidence() if best else None,
-            note="each word written one bit position at a time",
-        ))
-        if best is not None and best.confidence() == "strong":
-            return result
-
-    if fixed_codes.readings(normalized):
-        # Checked before Trifid: a code of six marks read in threes looks
-        # like a ternary stream (2024 9B went there and failed).
-        started = time.monotonic()
-        found = fixed_codes.solve(
-            normalized, scorer=engine, top=top, seed=seed,
-            time_budget=max_time / 2 if max_time is not None else 60.0)
-        ranked = found.ranked()[:top]
-        result.candidates.extend(ranked)
-        best = result.candidates.best()
-        spent = time.monotonic() - started
-        result.stages.append(StageReport(
-            "Fixed-length code", "substitution", ran=True,
-            seconds=spent, candidates=len(ranked),
-            best_score=best.score if best else None,
-            best_confidence=best.confidence() if best else None,
-            note="equal-length mark codes read as letters",
-        ))
-        if best is not None and best.confidence() == "strong":
-            return result
-
-    shuffle = shuffled_units.detect(normalized)
-    if shuffle is not None:
-        # Units of three marks shuffled in fixed blocks also pass for a
-        # ternary stream (2024 10B), so this too goes before Trifid.
-        started = time.monotonic()
-        found = shuffled_units.solve(
-            normalized, scorer=engine, top=top, seed=seed,
-            time_budget=max_time / 2 if max_time is not None else 60.0)
-        ranked = found.ranked()[:top]
+        ranked = solve(normalized, scorer=engine, top=top, seed=seed,
+                       time_budget=max_time / 2 if max_time is not None else 60.0
+                       ).ranked()[:top]
         result.candidates.extend(ranked)
         best = result.candidates.best()
         took = time.monotonic() - started
         spent += took
         result.stages.append(StageReport(
-            "Shuffled mark code", "substitution", ran=True,
-            seconds=took, candidates=len(ranked),
+            name, "substitution", ran=True, seconds=took, candidates=len(ranked),
             best_score=best.score if best else None,
             best_confidence=best.confidence() if best else None,
-            note=f"blocks of {shuffle.period} marks, {len(shuffle.groups)} units each",
+            note=note(shape),
         ))
         if best is not None and best.confidence() == "strong":
             return result
