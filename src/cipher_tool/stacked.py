@@ -1,105 +1,11 @@
 """Two ciphers piled up: a polyalphabetic, then a transposition over it.
 
-The problem
------------
-Every other solver in this toolkit attacks ONE cipher. Stack two and each of
-them fails, and fails in the most misleading way available: the correct
-intermediate answer is not English, so the scorer that is supposed to
-recognise success rejects it.
-
-That is not hypothetical. The 2017 National Cipher Challenge, challenge 7B,
-is a Vigenere under the key SCYTALE followed by a six-column transposition.
-Attacked as a Vigenere it reaches `weak`; attacked as a transposition it
-reaches `weak`. An earlier attempt on it recovered the key correctly, read
-the resulting gibberish, and concluded the alphabets must be mixed -- filing
-a second cipher as evidence for a harder version of the first. The key had
-been right all along.
-
-With this module the same 3,583 letters come back at `strong` in under three
-seconds, matching the published answer exactly, letter for letter.
-
-**A perfect key that reads as nonsense means another layer, not a wrong
-key.** That is the whole lesson, and it is why this module exists.
-
-Cutting it at the joint
------------------------
-The same move as ADFGVX: find a statistic that survives the OUTER layer, use
-it to strip the inner one, and hand what is left to a solver that already
-works.
-
-A columnar transposition reads out one whole column at a time, so each
-column arrives in the ciphertext as a CONTIGUOUS run. If a periodic
-polyalphabetic was applied before the transposition, then inside any one of
-those runs the key still advances with its own period. So:
-
-    split the ciphertext into `width` contiguous blocks, and measure the
-    mean index of coincidence of the cosets at spacing `period` WITHIN each
-    block.
-
-When both numbers are right, every coset is one monoalphabetic image of
-English and the mean sits near 0.066. When either is wrong, cosets straddle
-alphabets and it falls towards 0.038. MEASURED on the real 3,583-letter 7B
-ciphertext: 0.0661 at width 6, period 7, against a worst case of 0.0404 --
-and it needs no knowledge of the key, the alphabet or the column order.
-
-Two guards, both learned by measuring rather than by reasoning:
-
-* **Plain English scores highly at every width and period**, because English
-  cosets have an English index of coincidence whatever you do to them.
-  Measured on 3,500 letters of prose, the WORST setting still scored 0.0649,
-  so the detector cannot tell prose from a peeled stack. The whole-message
-  index of coincidence is checked first, but that is an EARLY EXIT rather
-  than the safety net: measured over sixteen English-shaped texts, every one
-  was already refused further down, because the smallest tied shape for
-  English is a width of 1 -- no transposition, and nothing here to attack.
-
-* **Multiples of the true shape peak too.** Width 12 scored 0.0651 against
-  width 6's 0.0661 on the same message, because splitting each real column
-  in half leaves the key phase intact inside each half. Taking the highest
-  score alone would report width 12. The smallest shape within a whisker of
-  the best is the answer, exactly as with a Vigenere key length.
-
-The ragged grid, and a search that did not pay for itself
---------------------------------------------------------
-When the message is not a whole number of rows, some columns hold one more
-letter than the others -- and those are the first few columns of the GRID,
-which arrive in the ciphertext in KEY order. So which of the contiguous
-blocks are the long ones depends on the key, which is exactly what is not
-known yet. MEASURED on a 4,000-letter message under ZEBRAS, the blocks run
-666, 667, 667, 667, 666, 667 while the obvious guess gives 667, 667, 667,
-667, 666, 666.
-
-Searching every possible assignment was built, and then measured against
-simply guessing, over the same 100 stacked messages: 61 readings of 99 per
-cent or better against 62, 42 exact against 40, and no confident-and-wrong
-answer either way. It made no difference that could be told from noise, so
-the guess is what ships and the search is gone. What it leaves behind is a
-handful of letters at block boundaries -- three in 2,000 on the measured
-case -- which is why an answer here is worth re-reading at the joins.
-
-Once the shape is known the polyalphabetic layer comes off without a search.
-Each block is lined up against the first by cross-correlating its coset
-letter counts; the aligned cosets are pooled, which is what makes this
-robust -- seven cosets of five hundred letters instead of forty-two of
-eighty; the pooled cosets are lined up with each other the same way; and one
-chi-squared against English fixes the single remaining absolute shift. What
-falls out is the transposed plaintext, letter for letter, and the existing
-columnar solver finishes the job with the width already pinned.
-
-Reading the key that comes back
--------------------------------
-The key is reported as it runs along a COLUMN, and that is not the order the
-setter wrote it in. The polyalphabetic was applied along the plaintext, but
-going down a column of the transposition steps the plaintext index by
-`width`, so the key returns sampled with stride ``width mod period``, from an
-unknown starting point.
-
-On the real 2017 7B message that stride is 6 mod 7, which is -1: the key
-comes back as SELATYC, and SCYTALE read backwards is ELATYCS, of which
-SELATYC is a rotation. The letters are right and the reading order is a
-decimation. Anyone reporting a key to a competition should undo that before
-writing it down; the plaintext, which is what this module actually claims,
-is unaffected either way.
+Each single-cipher solver fails on a stack, because the correct intermediate
+text is not English. 2017 7B is a Vigenere (key SCYTALE) under a six-column
+transposition: both halves alone reach only `weak`; this module returns all
+3,583 letters at `strong` in under three seconds. A perfect key that reads as
+nonsense means another layer, not a wrong key. Method and measurements:
+ALGORITHMS.md, "Stacked ciphers: a polyalphabetic under a transposition".
 """
 
 from __future__ import annotations

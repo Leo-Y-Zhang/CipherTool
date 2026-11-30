@@ -1,118 +1,12 @@
 """Keyword substitution: the cipher, and the attack on it.
 
-(The module is called ``keyword_cipher`` and not ``keyword`` because
-``keyword`` is a standard library module. Shadowing it would break any tool
-in the same process that inspects Python reserved words.)
+(Named ``keyword_cipher`` because ``keyword`` is a standard library module.)
 
-The cipher
-----------
-A keyword substitution is an ordinary monoalphabetic substitution whose
-cipher alphabet is not chosen at random but grown from a memorable word.
-Write the keyword down with any repeated letters dropped, then follow it
-with every letter of the alphabet that has not been used yet, in order::
-
-    keyword   SECRET
-    reduced   SECRT
-    remainder ABDFGHIJKLMNOPQUVWXYZ
-    cipher    SECRTABDFGHIJKLMNOPQUVWXYZ
-
-The cipher alphabet is then written under the plain alphabet, and enciphering
-is a table lookup::
-
-    plain   A B C D E F G H I J K L M N O P Q R S T U V W X Y Z
-    cipher  S E C R T A B D F G H I J K L M N O P Q U V W X Y Z
-
-so ATTACKATDAWN becomes SQQSCHSQRSWK.
-
-Two variants are in common use and both are supported here.
-
-*Offset* (``start_letter``). The keyword need not begin under plain A. If it
-begins under plain D the whole cipher row is rotated three places to the
-right and the remainder wraps round the end back to the start. This costs the
-cryptographer nothing and multiplies the keyspace by 26. It also removes the
-cipher's most obvious weakness: with ``start_letter='A'`` the tail of the
-alphabet is usually a long stretch of letters that encipher to themselves.
-
-*Reversed remainder* (``reverse_remainder``). Instead of filling the unused
-letters forwards from A, fill them backwards from Z::
-
-    keyword   SECRET
-    cipher    SECRTZYXWVUQPONMLKJIHGFDBA
-
-This is sometimes called a decimated or reversed-remainder alphabet. It is
-popular precisely because the plain fill leaves the end of the alphabet
-almost unchanged.
-
-Why the cipher is weak
-----------------------
-As a substitution it is exactly as strong as any monoalphabetic cipher
-against a hill climber -- letter frequencies leak, and the keyspace of 26!
-(about 4 x 10^26) is irrelevant because the search never needs to enumerate
-it. But choosing the alphabet from a word throws the keyspace away outright.
-There are only about four thousand plausible English keywords; times 26 start
-letters times two remainder directions that is around two hundred thousand
-alphabets, and we can test each one with a single decryption and an n-gram
-score. In practice the default search here -- one start letter, both
-remainder directions, every dictionary word of three to twelve letters -- is
-a few thousand trials and finishes in seconds.
-
-The two attacks in this module
-------------------------------
-1. *Dictionary search* (:func:`solve` with the default ``words=None``).
-   Build the alphabet for every candidate keyword, decrypt, score with the
-   local English model, keep the best. This is complete with respect to the
-   word list: if the keyword is an English word we hold, we will find it.
-
-2. *Keyword recovery from a recovered alphabet*
-   (:func:`candidate_keywords`). Suppose a general substitution solver -- the
-   hill climber in ``substitution.py`` -- has already recovered the cipher
-   alphabet. Was it built from a keyword, and if so which? The structure to
-   look for is the tail: everything after the keyword is in strict
-   alphabetical order. So find the longest strictly ordered suffix; whatever
-   precedes it is the keyword.
-
-   How much evidence is a long ordered tail? For a permutation chosen at
-   random the chance that its last T letters happen to ascend is exactly
-   1/T!, because all T! orderings of those letters are equally likely. A tail
-   of six is 1 in 720, a tail of ten is 1 in 3.6 million, and a tail of
-   twenty is 1 in 2 x 10^18. That is why :func:`candidate_keywords` reports
-   the tail length and 1/T! alongside every suggestion, and why it refuses by
-   default to report a tail shorter than six letters: it would be noise. Note
-   that we test 52 alignments (26 rotations by two directions), so multiply
-   1/T! by 52 for the chance that *some* alignment fires by accident.
-
-   Three honest limitations of the tail method:
-
-   * The keyword loses its repeated letters when the alphabet is built, so
-     SECRET can only ever be recovered as SECRT. We therefore also report
-     which dictionary words reduce to the recovered stem, which is how
-     SECRET is put back.
-   * If the keyword's last letter happens to fall alphabetically before the
-     first letter of the remainder, the ordered tail swallows it. ZEBRA
-     gives ZEBR|ACDFGH..., so the longest tail suggests the keyword ZEBR.
-     For that reason we report the shortest keyword and a few one-letter
-     extensions of it, ranked with dictionary words first.
-   * A keyword alphabet does not have one description, it has a family of
-     them. Cutting the same cyclic row one place further along turns
-     SECRT|ABDF...YZ into Z|SECRT|ABDF...Y, which is the perfectly valid key
-     "keyword ZSECRT starting under Z" and rebuilds the identical alphabet.
-     Those rotations are marked (:attr:`KeywordRecovery.rotated_duplicate`)
-     and ranked below the un-rotated readings, because the reading with the
-     longest tail is the one a human is likely to have started from.
-
-   One practical warning about attack 2. A hill climber recovers the common
-   letters reliably and the rare ones barely at all: if J, Q, X and Z do not
-   occur in the plaintext, nothing in the ciphertext says where they belong,
-   so the recovered alphabet is usually right except for a couple of rare
-   letters in the wrong places. That is enough to break the ordered tail and
-   shift the recovered keyword by a letter or two -- PORTCULIS can come back
-   as APORTCULISZ. Read the suggestion as a strong hint, then confirm it by
-   putting the keyword back through :func:`decrypt`.
-
-Recovering the keyword is worth doing even after the plaintext is already
-readable: in the National Cipher Challenge the keyword is usually a word from
-the story, and reading it back confirms the solve and often gives away the
-setting of the next part.
+The cipher alphabet is the keyword with repeats dropped, followed by the
+unused letters in order. The attack solves the substitution, then reads the
+keyword back off the alphabet; rare letters can shift it by a letter or two,
+so confirm a suggestion by decrypting with it. Method and measurements:
+ALGORITHMS.md, "Keyword substitution".
 """
 
 from __future__ import annotations

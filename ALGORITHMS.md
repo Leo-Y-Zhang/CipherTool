@@ -744,6 +744,14 @@ Recovering the keyword is worth doing even when the plaintext already reads:
 in this competition the keyword is usually a word from the story, and it often
 gives away the setting of the next part.
 
+### Rare letters shift the keyword (moved from the module)
+
+A hill climber places J, Q, X and Z barely at all when they do not occur, so
+the recovered alphabet is usually right except for a couple of rare letters.
+That can break the ordered tail and shift the keyword by a letter or two:
+PORTCULIS can come back as APORTCULISZ. Confirm a suggestion by decrypting
+with it.
+
 ## General monoalphabetic substitution (`substitution.py`)
 
 A monoalphabetic substitution replaces every occurrence of one plaintext
@@ -2032,6 +2040,22 @@ attack -- and `max_exhaustive` is the one worth steering -- call
 
 # Part 5: Digraphic and fractionating ciphers
 
+### Worst-window evidence (moved from the module)
+
+Every candidate also reports `worst_window_score`: the lowest per-letter score
+of any eight-letter window of the plaintext. Real English is uniformly
+readable; block-shuffled English has one bad join per block boundary. MEASURED
+over 150 samples of 200 to 600 letters from all six corpus files, each paired
+with a block-shuffled version of itself (blocks of 8 to 30):
+
+    text                    worst 8-letter window, per letter
+                            min      median      max
+    real English            -1.372   -1.208      -1.089
+    block-shuffled          -2.120   -1.760      -1.346
+
+No sample crossed the other distribution, but the extremes nearly touch
+(-1.372 against -1.346), so it is evidence to weigh, never used for ranking.
+
 ## Polybius square (`polybius.py`)
 
 **The cipher.** A Polybius square writes the alphabet into a labelled grid, and
@@ -2270,6 +2294,16 @@ reliable somewhere around 300-500. Even on success the recovered square is
 usually not the sender's: cyclically rotating all rows or all columns leaves the
 cipher completely unchanged, so every square has 25 equivalent forms, and
 `canonical_square` exists so two squares can be compared honestly.
+
+### Measured (moved from the module)
+
+- Steepest ascent from a random square (all 300 swaps, every improvement
+  taken) runs out after two or three sweeps at about -2.1 per letter. True
+  English scores -0.84 here and a random square -2.67, so the climb stops most
+  of the way down. Near the answer the gradient is strong: ten random swaps
+  away from the true square, the same ascent puts it back exactly, every time.
+- One restart of the default length recovered a 520-letter message about half
+  the time, which is why the default runs several.
 
 ## Hill (`hill.py`)
 
@@ -2880,6 +2914,13 @@ under three seconds.
 - A polyalphabetic key with repeated structure can make a divisor of its
   period look tied -- PALIMPSEST has P in positions 0 and 5 -- and those
   cases come back `weak`.
+
+### Multiples of the true shape (moved from the module)
+
+Width 12 scored 0.0651 against width 6's 0.0661 on the same message, because
+splitting each real column in half leaves the key phase intact in each half.
+The smallest shape within a whisker of the best is the answer, as with a
+Vigenere key length.
 
 ## Hexadecimal (`encodings.py`)
 

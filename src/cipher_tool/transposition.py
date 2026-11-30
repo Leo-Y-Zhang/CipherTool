@@ -1,118 +1,12 @@
 """Route and grid transposition, and the transposition family dispatcher.
 
-The cipher
-----------
-Write the plaintext into a rectangle along one path through the cells, then
-read the rectangle out along a different path. Nothing else happens: no letter
-is ever replaced. With a 3x4 grid, ATTACKATDAWN written in row by row is::
-
-    A T T A
-    C K A T
-    D A W N
-
-Read down the columns and the ciphertext is ACD TKA TAW ATN. Read along a
-clockwise spiral from the top left and it is ATTA TN WAD C KA. Read the rows
-alternately left to right and right to left (a *boustrophedon*, from the Greek
-for "as the ox ploughs") and it is ATTA TAKC DAWN.
-
-The route is the key, together with the shape of the rectangle and the path
-used to write the text in. This module calls those the *read route*, the
-*shape* and the *fill route*.
-
-Routes as permutations
-----------------------
-Every route is nothing more than an ordering of the grid's cells, so a route
-is stored as the function that produces that ordering. Writing the text in
-along route F means "plaintext letter i goes in cell F[i]"; reading out along
-route R means "ciphertext letter j is whatever sits in cell R[j]". Composing
-the two, the cipher is the permutation
-
-    ciphertext[j] = plaintext[ F^-1(R[j]) ]
-
-which has two consequences worth stating plainly.
-
-* Decrypting a message that was filled along F and read along R is the same
-  operation as *encrypting* along the swapped pair (fill R, read F), because
-  the inverse of ``R . F^-1`` is ``F . R^-1``. That is why :func:`solve`
-  offers ``both_directions``: trying the swapped pair costs nothing extra and
-  covers a sender who wrote along the fancy route and read along a plain one.
-* Two different (fill, read) pairs can describe the same permutation, so the
-  search will sometimes report one plaintext under several keys. The candidate
-  set merges those and counts the agreements rather than hiding them.
-
-Ragged rectangles
------------------
-Competition messages are rarely a perfect rectangle, so a grid usually has a
-few empty cells. Where those empty cells sit is a *convention*, not a fact:
-if the text was written in row by row the blanks are obviously the right-hand
-end of the last row, but if it was written in along a spiral, a sender might
-reasonably leave the blanks at the end of the spiral, at the bottom right of
-the rectangle, or pad the message out with filler letters instead. Those give
-different ciphertexts and nothing in the ciphertext says which was meant.
-
-This module therefore refuses to guess. A ragged grid is only accepted with a
-row-by-row fill, which is the one case where every convention agrees, and
-:func:`solve` skips (and reports skipping) every other fill route on a ragged
-shape. The read route may still be anything: once the blank cells are known,
-reading past them is unambiguous.
-
-Recognising the family
-----------------------
-A transposition changes *nothing* about the letter frequencies -- it moves
-letters, it does not replace them -- so the chi-squared distance from English
-measured by :func:`statistics.chi_squared_english` is exactly as small for the
-ciphertext as for the plaintext, and the index of coincidence stays at the
-English value of about 0.067. Unreadable text whose letter statistics are
-flawless English is the signature of this whole family, and it is what
-``cipher_tool analyse`` keys on before suggesting this module. Every candidate
-below reports the ciphertext's chi-squared so that the evidence travels with
-the answer.
-
-The attack
-----------
-There is no clever statistic to exploit here, and no need for one: the key
-space is small enough to enumerate. The shapes are constrained by arithmetic
-(:func:`grid_shapes` takes them from ``statistics.divisors`` for an exact
-rectangle, or from the ceiling division for a ragged one), the routes are a
-fixed list of about fifteen, and the fills are the four plain ways of writing
-text into a grid. A few thousand decryptions is under a second, so
-:func:`solve` tries every (shape, fill, read) combination, scores each with the
-English model and ranks them. The diagnostics name every grid dimension and
-every route that was tested, because an exhaustive search is only exhaustive
-over what it actually looked at.
-
-How this attack fails, and how it says so
------------------------------------------
-A transposition has a characteristic false positive that a substitution does
-not. A route that is *nearly* right -- the correct read route on a grid one
-column too wide, say, or the transposed grid with a mirrored spiral -- does
-not produce noise. It produces the plaintext cut into blocks and put back in
-the wrong order, which contains real English words throughout, scores well
-under a letter model that only ever looks four letters ahead, and can earn the
-``strong`` confidence label while being wrong.
-
-So every candidate also reports ``worst_window_score``: the lowest per-letter
-score of any eight-letter window of the plaintext. Real English is uniformly
-readable, while block-shuffled English has one bad join per block boundary,
-and the joins are where the two come apart. MEASURED over 150 samples of 200
-to 600 letters drawn from all six corpus files, each paired with a
-block-shuffled version of itself (block sizes 8 to 30):
-
-    text                    worst 8-letter window, per letter
-    ------------------      min      median      max
-    real English            -1.372   -1.208      -1.089
-    block-shuffled          -2.120   -1.760      -1.346
-
-The medians are far apart and no sample crossed the other distribution -- but
-the extremes very nearly touch (-1.372 against -1.346), so this is evidence to
-weigh next to the plaintext, not a test to trust. It is reported and never
-used for ranking; the ranking stays with the English scorer, as it does in
-every other solver here.
-
-:func:`solve_all` is the family dispatcher used by ``cipher_tool
-transposition``: it runs the rail fence solver, the columnar solver and the
-route solver above, merges their candidates into one ranked set, and shares a
-time budget between them.
+Write the text into a rectangle along one path (the fill route), read it out
+along another (the read route); no letter changes. The key is the shape plus
+the two routes. ``solve_all`` runs the whole transposition family and ranks
+the results on one English score; each candidate also reports
+``worst_window_score`` as evidence, never for ranking. Method and
+measurements: ALGORITHMS.md, "Route and grid transposition" and "The family
+dispatcher: solve_all".
 """
 
 from __future__ import annotations
