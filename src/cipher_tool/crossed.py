@@ -1,68 +1,11 @@
 """A digraph cipher whose two letters have their coordinates CROSSED.
 
-The gap this closes
--------------------
-``paired.py`` recognises a stream written in a paired alphabet -- it will tell
-you, unaided, that a message is 3,322 playing cards alternating between a
-36-card sub-deck and a 16-card sub-deck, and that the unit is two cards. Then
-it stops, because it is a recogniser and says so. Nothing downstream could read
-that shape, so the only honest output was a refusal, and the refusal is what
-the paste screen printed.
-
-This module is the missing solver.
-
-The construction
-----------------
-A unit is two cells and carries one plaintext DIGRAPH. Index the first cell
-``0..35`` as ``6 * p + q`` and the second ``0..15`` as ``4 * u + v``. Then
-
-    first plaintext letter  = SQUARE_ONE[q][u]
-    second plaintext letter = SQUARE_TWO[p][v]
-
-so each cell carries one coordinate of each letter, and the two letters'
-coordinates are interleaved across the two cells. That crossing is the whole
-cipher, and it is also the way in.
-
-Why it is solvable when a codebook is not
------------------------------------------
-36 x 16 = 576 units against ~1,661 units of message is under two observations
-per cell. Read as 576 independent codebook entries the problem is
-underdetermined, and a blind search over it produces confident garbage -- the
-exact failure this toolkit exists to prevent.
-
-But 576 = 24 x 24, and the crossing means the unknowns are not 576 cells but
-two 24-letter squares: **48 unknowns, not 576**. 1,661 units is far more than
-enough for 48. The construction is the way in, not more text.
-
-The attack, in two stages, the first of which needs no key at all
-----------------------------------------------------------------
-1. RECOGNISE THE FRACTIONATION. Split each cell index into a high and a low
-   coordinate and try each way of pairing one coordinate of the first cell
-   with one of the second. Under the TRUE pairing each half of the plaintext
-   is a plain monoalphabetic substitution, so its index of coincidence is
-   English's 0.066; under any other pairing the classes are mixtures and the
-   distribution is flatter. Measured on the 2025 material: 0.0669 for the true
-   split against 0.0445 for the worst, over 192 candidate readings. No key is
-   involved, so this stage is free and it cannot be fooled by search size.
-
-2. CLIMB THE TWO SQUARES. With the split known, the odd and even plaintext
-   positions are two independent 24-symbol substitutions read alternately.
-
-Plain hill-climbing is NOT enough here and the measurement says so: 12 restarts
-of 20,000 steps reached -1.78 per letter where the true key scores -0.9478,
-because a swap inside one square is judged through the other square's noise.
-Simulated annealing with a frequency-ranked start reaches the true key on the
-first restart.
-
-What this module does NOT do
-----------------------------
-It does not search cell orderings freely. The cell index has to be built from
-an ORDER on each of the two symbol alphabets, and only a bounded family of
-orders is tried (ascending, descending, and the two playing-card conventions
-when the symbols look like card ranks). That is a real bound, stated here
-rather than hidden: a message whose cells are ordered by some private
-convention will not be recognised, and the module will refuse rather than
-guess.
+Two symbol alphabets (2025: a 36-card and a 16-card sub-deck) give each pair
+of symbols a cell; the coordinates of the two cells are crossed, so the
+unknowns are two 24-letter squares, not 576 cells. Stage 1 finds the true
+coordinate split with no key (English index of coincidence); stage 2 climbs
+the two squares. Method and measurements: ALGORITHMS.md, "Crossed-coordinate
+digraph cipher".
 """
 
 from __future__ import annotations

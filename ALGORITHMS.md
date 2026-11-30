@@ -224,6 +224,72 @@ distinct word in our own corpus: about 3,900 words. Single letters other than
 `A` and `I` are excluded, since otherwise every possible text would be fully
 covered.
 
+## Readable output (`readable.py`)
+
+A decryption comes back as one unbroken run of capitals, because the cipher
+destroyed the spaces and the punctuation and English's own casing along with
+them::
+
+    TIMBE RANDB RUSHW OODSO MEFOU RHUND REDYA RDSDO WNSTR EAMWH ERETH EBANK
+
+Those five-letter groups are the *ciphertext's* layout, not the message's, and
+reproducing them makes a perfect decryption look like a failed one. This module
+puts back the two things that can be put back honestly -- word spacing and
+sentence case -- and refuses to invent the rest.
+
+### What is restored, and why only this
+
+**Spacing** comes from `EnglishScorer.segment`,
+which is a guess and says so. It is gated: below
+`SEGMENTATION_THRESHOLD` of letters falling inside known words the split
+invents breaks that are not there, and a wrong split misleads more than an
+unbroken run does, because the reader blames the decryption rather than the
+lexicon.
+
+**Case** is restored in exactly two places, and both are guaranteed by English
+rather than guessed:
+
+* the first letter of the message;
+* the standalone pronoun ``I`` -- the only single letter that is always
+  capitalised. Measured on held-out corpus prose: **146 of 146 correct**.
+
+Everything else is lowercased. That is a deliberate refusal, and two more
+ambitious schemes were built and measured before settling on it. Both were far
+worse than doing nothing:
+
+1. **A learned list of proper nouns**, mined from the corpora -- a word is a
+   name if it appears capitalised mid-sentence and rarely otherwise. Held out
+   one corpus file at a time: precision 0.92 but **recall 0.14**. It can only
+   capitalise names it has already met, and a real message's names are new
+   ones. Eighty-six per cent of names would still come out lowercase, so the
+   handful that did get capitals would look arbitrary rather than correct.
+
+2. **Treating any word the lexicon cannot explain as a name.** This is the
+   signal the toolkit already has, and it is the more tempting idea. Held out
+   the same way: recall 0.67 but **precision 0.13 -- 1,197 wrong capitals for
+   172 right ones**. The failures are ordinary words the lexicon happens to
+   lack: ``Mare``, ``Enclosed``, ``Berth``, ``Grateful``, ``Regret``. A
+   capitalised ``Mare`` in the middle of a sentence reads as a broken
+   decryption; a lowercase ``mira salt`` reads as the tool declining to guess.
+   Refusing is the cheaper error.
+
+**Sentence boundaries are not restored at all.** Without punctuation there is
+nothing to find them with, and the obvious model -- naive Bayes over which word
+ends a sentence and which word starts the next -- was measured across all six
+corpus files at **precision 0.06 to 0.21 and recall 0.02 to 0.09**. It would
+scatter capitals into the middles of sentences while missing nineteen
+boundaries in twenty. So the reading is one continuous lowercase run with a
+single capital at the front, which is what the evidence supports.
+
+### The invariant
+
+A reading adds spaces and changes case. It does nothing else. Strip the spaces
+out and upper-case what is left and you get the plaintext back, letter for
+letter -- `tests.test_readable.TestLettersSurvive` pins that on
+ordinary English, on text the lexicon cannot explain, and on the mixture. The
+letters are what the decryption produced; the spacing and the capitals are this
+module's opinion, and anything shown to a person must say which is which.
+
 ## Statistics (`statistics.py`)
 
 ### Index of Coincidence

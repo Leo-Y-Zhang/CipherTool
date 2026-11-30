@@ -1,59 +1,10 @@
 """Caesar (additive shift) cipher: encryption, decryption and its attack.
 
-The cipher
-----------
-Every letter moves *s* places along the alphabet, wrapping round at Z.
-Numbering A..Z as 0..25:
-
-    E(x) = (x + s) mod 26            D(y) = (y - s) mod 26
-
-There are 26 keys and one of them does nothing, so 25 useful keys. That is a
-key space small enough to read through by eye, which is why the Caesar cipher
-is never used alone. It matters here because it is the *building block* of
-larger ciphers: every column of a Vigenere ciphertext is a single Caesar
-shift, and a keyword substitution alphabet is often a shifted one. The
-substitution and Vigenere solvers in this toolkit crack one column at a time
-by calling :func:`best_shift_by_chi_squared` below.
-
-The attack, and why it uses two independent measures
-----------------------------------------------------
-Brute force is complete here -- all 26 decryptions are produced -- so the only
-real question is how to judge them. We judge each one twice.
-
-**1. The n-gram score** (``scoring.EnglishScorer``). An order-3 Markov model
-over letters. It knows about *order*: THE and QXZ are both three letters, but
-only one of them is English. This is the primary ranking.
-
-**2. Chi-squared against English letter frequencies.**
-
-    chi2 = sum over letters j of  (observed_j - expected_j)^2 / expected_j
-
-where expected_j = N * f_j and f_j is the English frequency of letter j.
-This measure ignores order completely and looks only at how often each letter
-turns up. A shift is a *rigid rotation* of the frequency histogram, so exactly
-one of the 26 rotations lines the tall E, T, A spikes of the ciphertext up
-with the tall spikes English expects. Every other rotation drops a common
-letter onto a slot where a rare letter was expected, and because the term is
-divided by that small expected count, the penalty is enormous. That is why
-frequency fitting works so well on a shift and so badly on a general
-substitution, where no single rotation can fix anything.
-
-Reporting both is the point. Chi-squared is blind to order, so on short or
-unusual texts it can prefer the wrong shift; the n-gram model uses context and
-is more reliable, but it is a black box to a reader. When both measures name
-the same shift the answer is essentially certain; when they disagree the text
-is short, or is not a Caesar shift at all, and a human should look. Every
-candidate therefore carries ``chi_squared``, ``rank_by_chi2`` and
-``measures_agree`` in its diagnostics.
-
-An implementation note on the rotation
---------------------------------------
-Chi-squared for all 26 shifts is computed from *one* pass of letter counting.
-Under decryption shift s the number of plaintext letter j is the number of
-ciphertext letter (j + s) mod 26, so the 26 candidate histograms are just 26
-rotations of one count vector. That turns "26 decryptions of an n-letter
-text" into "26 rotations of a 26-entry list", which is what makes this cheap
-enough for the Vigenere solver to call it thousands of times.
+E(x) = (x + s) mod 26. All 26 shifts are decrypted and each is judged twice,
+by chi-squared against English letter frequencies and by the n-gram score,
+so a short or odd text cannot fool one measure alone. Caesar is also the
+building block of every periodic cipher here. Method: ALGORITHMS.md,
+"Caesar shift".
 """
 
 from __future__ import annotations

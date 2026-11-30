@@ -1,69 +1,9 @@
 """Polybius squares: rewriting each letter as a pair of coordinates.
 
-The square
-----------
-A Polybius square is the alphabet written into a grid whose rows and columns
-carry labels. The classical 5x5 square, with the numeric labels used since
-antiquity, is::
-
-        1  2  3  4  5
-     1  A  B  C  D  E
-     2  F  G  H  I  K
-     3  L  M  N  O  P
-     4  Q  R  S  T  U
-     5  V  W  X  Y  Z
-
-Every letter becomes the pair "row label, column label": A is 11, S is 43,
-Z is 55. Twenty-six letters do not fit into twenty-five cells, so a
-convention is needed. Two are in common use and both are supported here:
-
-* merge I and J into one cell (the default, and what Playfair, Bifid and
-  ADFGX normally assume);
-* drop Q from the square altogether, which is why some texts write KW for QU.
-
-MERGING IS LOSSY, AND THE LOSS IS NOT RECOVERABLE BY THE TOOL. Decoding cell
-(2,4) of the square above always yields I, because the square no longer
-records which of I and J went in. A decode reading "MAIL" might have been
-"MAJL", and only a human reading the sentence can decide. The toolkit never
-guesses: it prints I and leaves the judgement to the reader.
-
-The labels themselves are free. "12345" is the default; "ADFGX" is the other
-classic, chosen by the German army in 1918 because those five letters are
-maximally unlike each other in Morse code, so a garbled transmission was
-likely to stay readable. Anything else works too, provided the labels of one
-axis are distinct.
-
-Why the square matters
-----------------------
-On its own a Polybius square is a weak cipher. It is a monoalphabetic
-substitution that happens to write its output as pairs of symbols, so once
-the pairs are read as units the usual frequency analysis breaks it, and the
-telltale of a small symbol alphabet (5 or 6 distinct characters) is visible
-at a glance in the analyse report.
-
-The square earns its keep as a *component*. Once a letter is two independent
-coordinates, those coordinates can be moved around separately: that is what
-Bifid does (see ``bifid.py``) and what the ADFGX field cipher did with a
-columnar transposition. Splitting a letter into pieces and scattering the
-pieces is what actually destroys letter statistics, and the square is the
-tool that makes the pieces.
-
-The attack in this module
--------------------------
-Because a bare Polybius encoding is a fixed substitution, the whole secret is
-the arrangement of the grid. :func:`solve` therefore does not search: it
-decodes the text under each grid worth trying -- the standard alphabet, the
-drop-Q alphabet, any keyed grid the operator suggests via ``keywords`` -- and
-under the row/column transpose of each, then ranks the results by English
-score. The label alphabet is read off the ciphertext itself.
-
-Limitation, stated plainly: if the grid holds a genuinely unknown scrambled
-alphabet, no amount of trying standard squares will find it. That case is a
-25-symbol monoalphabetic substitution over the *pairs*, and the right tool is
-the general substitution solver applied to the paired-up text, not this
-module. ``label_permutations=True`` widens the search only over the order of
-the labels (120 orders for a 5x5), which is a different and much smaller
-question than the order of the alphabet inside the grid.
+A grid with labelled rows and columns; each letter becomes "row, column"
+(A = 11, S = 43 on the classical square). 26 letters need a convention for
+25 cells: merge I and J (the default) or drop Q. MERGING IS LOSSY, AND THE
+LOSS IS NOT RECOVERABLE BY THE TOOL. Method: ALGORITHMS.md, "Polybius square".
 """
 
 from __future__ import annotations

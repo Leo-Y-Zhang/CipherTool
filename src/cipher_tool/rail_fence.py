@@ -1,62 +1,8 @@
 """Rail fence (zigzag) transposition, and an exhaustive attack on it.
 
-The cipher
-----------
-Write the plaintext downwards across a set of imaginary rails, bouncing off
-the top and the bottom rail as you go, then read the rails off one after
-another::
-
-    rails = 3, plaintext ATTACKATDAWN
-
-        A . . . C . . . D . . .
-        . T . A . K . T . A . N
-        . . T . . . A . . . W .
-
-    ciphertext = ACD + TAKTAN + TAW = ACDTAKTANTAW
-
-Only the *positions* of the letters change, never their identities, so the
-ciphertext has exactly the letter frequencies of the plaintext. That is the
-tell a transposition always leaves: an English index of coincidence and a
-tiny chi-squared against English (both measured by ``statistics.analyse``),
-over text that reads as nonsense.
-
-The zigzag as arithmetic
-------------------------
-Going down all the rails and back up again visits
-
-    rails + (rails - 2) = 2 * rails - 2
-
-positions before the pattern repeats: the top and bottom rails are visited
-once per cycle, every rail in between twice. So the rail used at step ``t``
-depends only on ``t`` modulo that cycle length::
-
-    p = (t + offset) mod (2 * rails - 2)
-
-    rail(t) = p                      if p < rails     (travelling down)
-              (2 * rails - 2) - p    otherwise        (travelling back up)
-
-The second line is a reflection about the bottom rail: cycle position
-``rails`` is rail ``rails - 2``, position ``rails + 1`` is rail ``rails - 3``,
-and so on up to position ``2 * rails - 3``, which is rail 1.
-
-The offset variant
-------------------
-``offset`` starts the walk part of the way through the zigzag instead of at
-the top rail, which is a genuine extra key: with three rails and offset 1 the
-first letter lands on the middle rail already travelling downwards, so the
-whole pattern of rail lengths changes and the ciphertext differs. Because the
-zigzag is periodic with period ``2 * rails - 2``, two offsets that differ by a
-whole cycle describe the identical walk, so an offset is reduced modulo the
-cycle length. That is an identity of the cipher, not a guess about the user's
-intent, and it is the only tidying this module does to a key.
-
-The attack
-----------
-The key space is tiny. With at most 20 rail counts and at most ``2*20-2 = 38``
-offsets each, fewer than 400 decryptions cover every rail fence a competition
-could set, so :func:`solve` simply tries them all and ranks the results with
-the English scorer. No statistics are needed to steer the search, which is why
-a rail fence, once suspected, is always broken.
+Write the text in a zigzag across n rails and read the rails off in turn.
+The key is just the rail count (and an optional start offset), so every key
+is tried and scored as English. Method: ALGORITHMS.md, "Rail fence".
 """
 
 from __future__ import annotations
