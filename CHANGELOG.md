@@ -12,6 +12,71 @@ nothing to publish to.
 Add entries here as you work. Suggested headings: `Added`, `Changed`,
 `Fixed`, `Removed`.
 
+### Fixed
+
+- **Morse is read first, then the letters are solved.** A paste of dots,
+  dashes and `/` stopped at the letterless-input exit, so even plain Morse
+  came back as a fixed-length code cut in threes. `auto_solve` now decodes
+  Morse before anything else: plain English is the answer, and anything else
+  goes through the whole pipeline as a ciphertext ("Morse code, then
+  Vigenere"). 2023 6B (Morse over a period-5 Vigenere, key WARNE) and 2023 7B
+  (Morse over a 7-column transposition): weak/promising -> strong, letter
+  perfect.
+- **The all-digit branch also tries split coordinates.** It tried only the
+  interleaved square and returned, so 2024 8B (3,026 digits, rows written as
+  one block, then columns) came back weak in 5 s while `seriated` reads it in
+  3. Now asked whenever the square is not strong. 2024 8B: strong, letter
+  perfect.
+- **Split coordinates in two alphabets.** 2024 7B wrote the rows as `a`-`e`
+  and the columns as `1`-`5`: ten symbols, over the eight-symbol limit, so
+  `seriated` refused it before looking at the split. Two alphabets are now
+  accepted when they are disjoint and each keeps to its own half. 2024 7B:
+  strong, letter perfect (it went to Playfair for 425 s before).
+- **A block permutation over a message written backwards.** 2016 4B reversed
+  its message, then shuffled every block of 25 the same way. Its length is a
+  multiple of 25, so a key exists that reads every block forwards, and the
+  solver found it: right blocks, last block first. It came back `strong`
+  (3.6% against the published decrypt). The block order is now tried
+  reversed and kept when it scores better; only the joins change, so the
+  margin is 0.02 per letter (+0.071 on 4B, -0.07 to -0.41 on correctly
+  ordered decrypts). 2016 4B: letter perfect.
+- **A Q is followed by a U.** J and Q are both rare and the score cannot tell
+  them apart; 2016 3A (QAMELIA, EARTHJUAKES), 2017 1A and 2A (QODIE) came back
+  `strong` at 99.3-99.8%. After each substitution climb, Q is swapped with
+  J, Z, X, K or V when that leaves fewer Qs without a U, no fewer QU pairs and
+  no lower word coverage. All three: letter perfect.
+- **The non-prose block: exact edges, and read in the answer.** The block
+  finder's 100-letter windows left 49 letters of 2017 5A's tile frieze in the
+  prose (`promising`), and the answer left the frieze out (63% against a
+  decrypt that includes it). Edges now move to where the block's own letters
+  stop, and a substitution key reads the whole message into
+  `diagnostics["full_plaintext"]`. 2017 5A: `strong`, letter perfect in full.
+- **Bifid first for an odd-length 25-letter text.** An odd length rules out
+  Playfair and the other digraph ciphers, so with a fractionated index of
+  coincidence the unknown-square Bifid search now runs first with more than
+  half the budget, and its best-screened period keeps restarting until it
+  reads `strong` or the clock runs out. 2016 7B (period 4): `weak` at 4% ->
+  `strong`, letter perfect (2 of 2 runs at 270 s).
+- **Four-square first on its own shape.** 2023 10B (a chapter 10 B, 4,348
+  letters) gets about 16 s of a deep run: `strong` on an idle laptop, twice
+  `weak` beside five other jobs. When `foursquare.recognises` holds (even
+  length, all 25 letters, a doubled pair, which Playfair never makes) and the
+  index of coincidence is fractionated, Four-square runs first with a third
+  of the budget. Under load (five parts at once) 2023 10B, 2025 9B, 2025 10B,
+  2023 9B and 2016 7B were all `strong` and letter perfect.
+- **A substitution under a periodic shift (`aligned.py`).** 2017 6B: at
+  period 15 every column is the same affine alphabet (c = 7p + b) with its
+  own shift, so Vigenere and the substitution climber both failed. The
+  columns are lined up by rotating their letter counts onto each other,
+  which leaves one substitution for the climber. Also covers Quagmire I.
+  2017 6B: `weak` at 9% -> `strong`, letter perfect.
+- Archive check, release runner settings (deep, 270 s), every archived
+  chapter 1-8 of 2016-2018 and 2023-2025 plus chapters 9-10 of 2018 and
+  2023-2025: the 2023-2025 rounds are all letter perfect; the misses above
+  were found on the rest. Still not solved and honestly `weak`: 2016 8B (a
+  0/1/2 stream with 744 distinct codes) and 2017 8B (polyalphabetic with no
+  period up to 30).
+
 ### Added
 
 - **`fixed_codes.py` -- letters written as equal-length mark codes.** 2024

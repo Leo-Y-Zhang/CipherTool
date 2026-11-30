@@ -311,6 +311,20 @@ finding with two supports, not two findings. Two agreeing measurements are
 stronger evidence than either alone, but they are not two independent
 discoveries.
 
+### Stretches that are not prose (`find_low_alphabet_block`)
+
+A run of 100-letter windows with eight or fewer distinct letters is cut out
+before searching (2017 5A's 1,500-letter tile frieze uses two). The windows
+round the edges, so they are then moved: in past letters outside the block's
+own alphabet (letters holding at least 5% of it), then out while the
+neighbours are in it. On 2017 5A the rounded cut left 49 letters of tiles in
+the prose and the reading fell to `promising`.
+
+The block is still part of the message. When the key is a monoalphabetic
+substitution it reads the whole text, block included, into
+`diagnostics["full_plaintext"]`, which is what the release runner pastes; the
+plaintext and its score stay those of the prose the key was judged on.
+
 ## Pattern signatures (`patterns.py`)
 
 A pattern signature records the shape of repeated letters in a word and
@@ -865,6 +879,17 @@ tests assert the two agree; they match to about 1e-13.
   plaintext. `analyse_words` takes its words explicitly and raises rather than
   accepting a single string to split.
 
+### A Q is followed by a U (`settle_q`)
+
+J and Q are both rare, and in context the n-gram score preferred the wrong
+one of the two on three archive challenges: 2016 3A read QAMELIA and
+EARTHJUAKES, 2017 1A and 2A read QODIE for JODIE, all `strong` at 99.3 to
+99.8%. The word list cannot help with names. English can, so after every
+climb the plaintext Q is swapped with J, Z, X, K or V when the swap leaves
+fewer Qs without a U, no fewer QU pairs and no lower word coverage. The last
+two conditions keep a real IRAQ from being traded for a worse reading. The
+swap is recorded as `q_settled_with`.
+
 # Part 3: Polyalphabetic ciphers
 
 ## Vigenere (`vigenere.py`)
@@ -1049,6 +1074,30 @@ not attempted: `26^5 = 11,881,376` keys is not a search, it is a hang.
   than claiming correctness.
 - The combined score orders a shortlist. It is not a probability, and the
   solver deliberately tries several lengths regardless of it.
+
+## A substitution under a periodic shift (`aligned.py`)
+
+2017 6B reads as polyalphabetic (index of coincidence 0.042), but against its
+published decrypt every column at period 15 is the SAME substitution of the
+plaintext, an affine one (c = 7p + b), each with its own shift. Vigenere
+assumes the plain alphabet is in order; the substitution climber sees fifteen
+alphabets. Neither could read it.
+
+Three steps. The period is the smallest whose columns have an English index of
+coincidence (0.065 at 15 and 30 on 6B, about 0.049 elsewhere). Because every
+column is one alphabet moved along, column j's letter counts are column 0's
+rotated by the difference of their shifts, and that rotation maximises the
+dot product of the two count vectors; each column is then re-aligned against
+the sum of the others. Subtracting the shifts leaves one monoalphabetic
+substitution, and the existing climber reads it.
+
+Any plain alphabet works, so this is also the Quagmire I construction (keyed
+plain alphabet, straight cipher alphabet). A plain Vigenere (the alphabet in
+order) is refused on purpose: its aligned text is English under one Caesar
+shift, the Vigenere stage reads it exactly, and the climb's near-miss (99.5%
+on 2017 6A) outranked that exact reading. It refuses a text that is already one alphabet, and
+one with no period up to 30 whose columns read as English, before any work.
+2017 8B is refused that way.
 
 ## Beaufort and variant Beaufort (`beaufort.py`)
 
@@ -1813,6 +1862,21 @@ catches. A cap this solver does not need would only weaken correct answers.
 - Two blocks of text is the minimum; below that the adjacency sums have
   nothing to work with and the solver returns nothing rather than guessing.
 
+### Blocks in reverse order (`auto.py`)
+
+2016 4B wrote its message backwards and then shuffled every block of 25 the
+same way. Reversing a whole message reverses the order of its blocks and the
+order inside each one, and the second is absorbed into the key: when the
+length is a multiple of the period, some key reads every block forwards. The
+solver found that key, so every block was right and the blocks ran from the
+end of the letter to its start. Fluent block by block, it came back `strong`.
+
+`_add_block_order_readings` reverses the block order of each block
+permutation reading (full blocks only, at least three) and adds it when it
+scores at least 0.02 per letter better. Only the joins between blocks change,
+so the signal is small but one-sided: +0.071 on 2016 4B at period 25, and
+-0.07 to -0.41 on correctly ordered archive decrypts at periods 5 to 24.
+
 ## Route and grid transposition (`transposition.py`)
 
 ### What it does
@@ -2088,6 +2152,28 @@ at all, because it would confidently discard the answer.
 that finds nothing is not evidence that there is nothing to find, and every
 candidate says as much. A keyword from the story, fed in through `--words`,
 beats this search every time.
+
+### Which period gets the time
+
+Every period is screened with a short climb, the best three are refined, and
+the best-screened one now keeps restarting while the stage has a clock and
+its reading is not yet `strong`; the others keep the fixed restart count, and
+so does a run with no clock. On 2016 7B (period 4, 1,639 letters) the screen
+picked period 4 every time, but four restarts sometimes ended on a square that
+read 80% of the letters.
+
+The pipeline also moves this stage to the front, with more than half the
+budget, when the text has exactly 25 letters, an ODD length and an index of
+coincidence below 0.056. The odd length rules out Playfair and the other
+digraph ciphers, which need pairs; a substitution of English keeps an English
+index of coincidence. Before this, a deep run's ordinary share never reached
+the square and 2016 7B came back `weak`.
+
+The Four-square stage gets the same treatment on its own shape test (even
+length, all 25 letters, a doubled pair, which Playfair never makes) with a
+fractionated index of coincidence: first, with a third of the budget. 2023
+10B, a chapter 10 B of 4,348 letters, was `strong` on an idle laptop with its
+ordinary ~16 s share and `weak` twice beside five other jobs.
 
 ## Playfair (`playfair.py`)
 
@@ -2627,6 +2713,21 @@ entirely. A high index of coincidence is also what a COLLAPSE looks like, and
 nothing else in the detector could tell the two apart. A floor on distinct
 cells now sits underneath it.
 
+### Two alphabets, and the digit-only route
+
+2024 7B is the same construction with each half written in its own labels:
+rows as `a`-`e`, columns as `1`-`5`. That is ten symbols, and the detector
+refused anything over eight before looking at a split. It now also accepts two
+alphabets when they are disjoint, each holds two to eight symbols, and each
+stays in its own half (outside `SLACK` of the middle). A stream that only mixes
+ten symbols is still refused, and so is a shuffle of each half (the usual
+control).
+
+2024 8B is written in digits, and an all-digit paste takes its own branch in
+`auto_solve`. That branch tried only the interleaved square and returned, so
+this stage was never asked. It is now asked whenever the square is not
+`strong`.
+
 ## Stacked ciphers: a polyalphabetic under a transposition (`stacked.py`)
 
 ### The problem
@@ -2896,6 +2997,25 @@ Limitation, and it bites quietly: a newline is folded to a **single** space,
 which is a letter separator. Morse transcribed one word per line therefore
 decodes as a single run-together word unless the line breaks happen to carry
 trailing spaces.
+
+### Morse as an outer layer (`auto.py`)
+
+Morse is a notation, and setters put a cipher underneath it: 2023 6B is Morse
+over a period-5 Vigenere, 2023 7B Morse over a 7-column transposition, both in
+five-letter groups. When the whole paste passes `is_morse`, `auto_solve`
+decodes it before anything else. If the decoded letters already read as
+English (the usual `strong` test), that is the answer. Otherwise the letters
+are handed to the whole pipeline as a new ciphertext with the remaining time,
+and every candidate it returns is named "Morse code, then ..." so the two
+layers stay visible. The plain reading is not offered in that case: against
+the decoded letters it is the identity, and the candidate set would report
+the message as unencrypted. Fewer than 40 decoded letters and the layer steps
+aside.
+
+Before this, a Morse paste never reached the encodings stage at all: it has no
+letters, so it stopped at the letterless-input exit after the fixed-length
+code reader had cut the marks in threes. That reader still runs for other mark
+streams.
 
 ## Identification: what `identify` demands before it speaks (`encodings.py`)
 

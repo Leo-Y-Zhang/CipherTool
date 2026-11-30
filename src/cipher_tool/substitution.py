@@ -822,6 +822,59 @@ class _HillClimber:
 # ---------------------------------------------------------------------------
 
 
+#: Plaintext letters a climb can put where a Q belongs. All rare, so the
+#: n-gram score hardly separates them from Q, and J least of all.
+Q_PARTNERS = "JZXKV"
+
+
+def _bare_qs(text: str) -> int:
+    """How many Qs are not followed by a U."""
+    return sum(1 for i, c in enumerate(text)
+               if c == "Q" and text[i + 1:i + 2] != "U")
+
+
+def settle_q(mapping: Mapping[str, str], letters: str,
+             engine: EnglishScorer) -> tuple[dict[str, str], str | None]:
+    """Swap the plaintext Q with a rare letter when English says it is wrong.
+
+    J and Q are both rare and the n-gram score cannot tell them apart: three
+    archive challenges came back `strong` with the two swapped (2016 3A read
+    QAMELIA and EARTHJUAKES, 2017 1A and 2A read QODIE for JODIE), and in
+    context the scorer preferred the wrong reading in all three. The word
+    list cannot help with names. English can: a Q is followed by a U.
+
+    A swap with one of :data:`Q_PARTNERS` is taken only when it leaves fewer
+    Qs without a U, no fewer QU pairs, and no lower word coverage, so a real
+    IRAQ is not traded for a worse reading. Returns the (possibly new)
+    mapping and the partner letter, or None when nothing changed.
+    """
+    mapping = dict(mapping)
+    plain = "".join(mapping.get(c, c) for c in letters)
+    bare = _bare_qs(plain)
+    if not bare:
+        return mapping, None
+    pairs = plain.count("QU")
+    coverage = engine.word_coverage(plain)
+    best: tuple[int, float, str, dict[str, str]] | None = None
+    for partner in Q_PARTNERS:
+        trial = {cipher: (partner if value == "Q" else
+                          "Q" if value == partner else value)
+                 for cipher, value in mapping.items()}
+        text = "".join(trial.get(c, c) for c in letters)
+        now = _bare_qs(text)
+        if now >= bare or text.count("QU") < pairs:
+            continue
+        cover = engine.word_coverage(text)
+        if cover < coverage:
+            continue
+        rank = (now, -cover, partner, trial)
+        if best is None or rank[:2] < best[:2]:
+            best = rank
+    if best is None:
+        return mapping, None
+    return best[3], best[2]
+
+
 def _merge_over_fixed(
     base: Mapping[str, str],
     fixed: Mapping[str, str],
@@ -1188,11 +1241,13 @@ def solve(
         summary["confidence_cap"] = "promising"
 
     for plain_indices, value in outcomes:
-        key = SubstitutionKey(
-            dict(zip(ALPHABET, (ALPHABET[index] for index in plain_indices)))
-        )
+        mapping = dict(zip(ALPHABET, (ALPHABET[index] for index in plain_indices)))
+        mapping, q_partner = settle_q(mapping, letters, engine)
+        key = SubstitutionKey(mapping)
         plaintext = key.apply(letters)
         diagnostics: dict[str, object] = {"quadgram_window_score": value}
+        if q_partner is not None:
+            diagnostics["q_settled_with"] = q_partner
         annotate(diagnostics, plaintext, engine)
         found.add(
             Candidate(

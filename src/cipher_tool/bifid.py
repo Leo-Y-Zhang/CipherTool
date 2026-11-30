@@ -466,6 +466,16 @@ def _climb_square(
     return best, "".join(best_cells)
 
 
+def _reads_strongly(letters: str, cells: str, period: int,
+                    engine: EnglishScorer) -> bool:
+    """Whether this square's reading would be labelled `strong`."""
+    plaintext = decrypt(letters, PolybiusSquare(cells), period)
+    probe = Candidate(method=METHOD_UNKNOWN_SQUARE, key="", plaintext=plaintext,
+                      score=engine.score(plaintext),
+                      diagnostics=annotate({}, plaintext, engine))
+    return probe.confidence() == "strong"
+
+
 def solve_unknown_square(
     source: str | NormalizedText,
     *,
@@ -555,19 +565,30 @@ def solve_unknown_square(
         scored.sort(key=lambda item: item[0], reverse=True)
         periods = [value for _score, value in scored[:CLIMB_REFINE_PERIODS]]
 
-    for value in periods:
+    for rank, value in enumerate(periods):
         if deadline is not None and time.monotonic() > deadline:
             budget_hit = True
             break
         best_score = float("-inf")
         best_cells = ""
-        for _ in range(restarts):
+        done = 0
+        while True:
             if deadline is not None and time.monotonic() > deadline:
                 budget_hit = True
+                break
+            # The fixed count, except that the best-screened period keeps
+            # going while a clock allows and its reading is not yet strong:
+            # 2016 7B was screened to period 4 every time, and four restarts
+            # sometimes ended on a square that read 80% of the letters with
+            # most of the stage's time unspent.
+            if done >= restarts and not (
+                    rank == 0 and deadline is not None and best_cells
+                    and not _reads_strongly(letters, best_cells, value, engine)):
                 break
             score, cells = _climb_square(
                 letters, value, engine, generator, iterations, deadline,
             )
+            done += 1
             if score > best_score:
                 best_score, best_cells = score, cells
         if not best_cells:
@@ -580,9 +601,9 @@ def solve_unknown_square(
             "square": best_cells,
             "square_grid": " ".join(best_cells[i:i + 5]
                                     for i in range(0, 25, 5)),
-            "restarts": restarts,
+            "restarts": done,
             "search": (
-                f"simulated annealing over the 25 cells, {restarts} restarts "
+                f"simulated annealing over the 25 cells, {done} restarts "
                 f"x {iterations} steps (not exhaustive)"
             ),
         }

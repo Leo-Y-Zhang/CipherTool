@@ -46,6 +46,7 @@ from typing import Any, Callable, Sequence
 from . import (
     adfgvx,
     affine,
+    aligned,
     atbash,
     autokey,
     beaufort,
@@ -75,7 +76,7 @@ from . import (
     vigenere,
 )
 from .candidates import Candidate, CandidateSet, render_candidates
-from .normalize import Inventory, NormalizedText, normalize
+from .normalize import ALPHABET, Inventory, NormalizedText, group_text, normalize
 from .scoring import EnglishScorer, annotate, default_scorer
 from .statistics import TextStatistics, analyse, find_low_alphabet_block, summarise
 
@@ -459,6 +460,12 @@ def build_stages(effort: str, top: int, seed: int | None) -> list[Stage]:
         # signal inside contiguous blocks; everything else gets nothing.
         Stage("stacked (polyalphabetic + transposition)", "polyalphabetic",
               "normal", 4.0, stacked.solve, {"top": top, "seed": seed}),
+        # A substitution under a periodic shift (2017 6B: an affine alphabet
+        # at period 15). Line the columns up by their letter counts and one
+        # substitution is left. Refuses in milliseconds when no period's
+        # columns read as English, or when the text is already one alphabet.
+        Stage("substitution under a periodic shift", "polyalphabetic",
+              "normal", 4.0, aligned.solve, {"top": top, "seed": seed}),
 
         # The OTHER stacking order, and the one the stage above cannot see: a
         # MONOALPHABETIC substitution with a block permutation over it. That is
@@ -598,12 +605,131 @@ def order_stages(stages: Sequence[Stage], stats: TextStatistics) -> list[Stage]:
                 boosted = replace(stage, weight=max(stage.weight, others / 2))
                 ordered = [boosted] + ordered[:index] + ordered[index + 1:]
                 break
+    # Twenty-five letters and an ODD length: a 5x5 square that Playfair and
+    # the other digraph ciphers cannot have produced, since they need pairs.
+    # With a fractionated index of coincidence that leaves Bifid. 2016 7B
+    # (1,639 letters, no J, 0.049) is a period-4 Bifid that the square search
+    # reads letter perfect in 90 s, but a deep run's ordinary share never
+    # reached it and it came back `weak`. Given a third of a 270 s run it was
+    # strong only as its clock ran out, so it gets more than half: the
+    # signature is close to unique, and the rest still run after it.
+    elif (stats.unique_letters == 25 and stats.length % 2 == 1
+          and stats.ic < BIFID_PRIORITY_MAX_IC):
+        for index, stage in enumerate(ordered):
+            if stage.name == "Bifid (unknown square)":
+                others = sum(s.weight for s in ordered) - stage.weight
+                boosted = replace(stage, weight=max(stage.weight, others * 1.25))
+                ordered = [boosted] + ordered[:index] + ordered[index + 1:]
+                break
+    # Even length, all 25 letters and a doubled pair (Playfair never makes
+    # one) is the Four-square's own shape test. 2023 10B, a chapter 10 B of
+    # 4,348 letters, needs more than the ~16 s an ordinary deep share gives
+    # it: it was `strong` on an idle laptop and twice `weak` beside five
+    # other jobs. With a fractionated index of coincidence it goes first.
+    elif (stats.ic < BIFID_PRIORITY_MAX_IC
+          and foursquare.recognises(stats.letters)):
+        for index, stage in enumerate(ordered):
+            if stage.name == "Four-square":
+                others = sum(s.weight for s in ordered) - stage.weight
+                boosted = replace(stage, weight=max(stage.weight, others / 2))
+                ordered = [boosted] + ordered[:index] + ordered[index + 1:]
+                break
     return ordered
+
+
+#: Below this index of coincidence an odd-length 25-letter text is treated as
+#: fractionated. English sits near 0.066 under any substitution; 2016 7B's
+#: Bifid is 0.049.
+BIFID_PRIORITY_MAX_IC = 0.056
 
 
 # ---------------------------------------------------------------------------
 # The pipeline
 # ---------------------------------------------------------------------------
+
+
+#: Fewest decoded letters before a Morse paste is solved as a ciphertext.
+#: Below it no solver here can say anything, and the plain reading is all
+#: there is.
+MORSE_LAYER_MINIMUM_LETTERS = 40
+
+
+def _solve_under_morse(normalized: NormalizedText, *, scorer: EnglishScorer,
+                       effort: str, top: int, seed: int | None,
+                       max_time: float | None,
+                       stages: Sequence[Stage] | None) -> "AutoResult | None":
+    """Decode a Morse paste and run the whole pipeline on the letters.
+
+    Returns None when the decoded message is too short to solve, so the
+    caller carries on as before. When the plain reading is already English
+    it is the answer and nothing else is searched. Otherwise it is NOT
+    offered: measured against the decoded letters it is the identity, and a
+    best candidate that is the identity is reported as "does not appear to be
+    encrypted", which is false of a message that arrived as Morse.
+    """
+    started = time.monotonic()
+    decoded = encodings.decode_morse(normalized.original)
+    letters = "".join(c for c in decoded.upper() if c.isalpha())
+    if len(letters) < MORSE_LAYER_MINIMUM_LETTERS:
+        return None
+    marks = sum(1 for c in normalized.original if c in ".-")
+    note = (f"{marks} marks read as {len(letters)} letters, then solved as a "
+            "ciphertext")
+
+    plain = Candidate(method="Morse code", key="international Morse",
+                      score=scorer.score(letters), plaintext=letters,
+                      diagnostics=annotate({}, letters, scorer))
+    if plain.confidence() == "strong":
+        # No identity guard: against the decoded letters the plain reading
+        # IS the identity, but the input was the marks, and reading them is
+        # the decryption.
+        result = _empty_result(decoded, identity_guard=False)
+        result.candidates.add(plain)
+        result.stages.append(StageReport(
+            "Morse code (outer layer)", "encoding", ran=True,
+            seconds=time.monotonic() - started, candidates=1,
+            best_score=plain.score, best_confidence="strong",
+            note=f"{marks} marks read as {len(letters)} letters of English"))
+        result.seconds = time.monotonic() - started
+        return result
+
+    remaining = (None if max_time is None
+                 else max(max_time - (time.monotonic() - started), 0.05))
+    inner = auto_solve(decoded, scorer=scorer, effort=effort, top=top,
+                       seed=seed, max_time=remaining, stages=stages)
+    result = _empty_result(decoded, like=inner)
+    for candidate in inner.candidates.ranked():
+        result.candidates.add(replace(
+            candidate, method=f"Morse code, then {candidate.method}",
+            diagnostics={**candidate.diagnostics, "outer_layer": "Morse"}))
+    best = result.candidates.best()
+    result.stages = [StageReport(
+        "Morse code (outer layer)", "encoding", ran=True,
+        seconds=time.monotonic() - started, candidates=len(result.candidates),
+        best_score=best.score if best else None,
+        best_confidence=best.confidence() if best else None,
+        note=note)] + list(inner.stages)
+    result.seconds = time.monotonic() - started
+    return result
+
+
+def _empty_result(text: str, *, like: "AutoResult | None" = None,
+                  identity_guard: bool = True) -> "AutoResult":
+    """An empty result over *text*, copying the bookkeeping of *like*."""
+    normalized = normalize(text)
+    result = AutoResult(
+        normalized=normalized,
+        stats=like.stats if like is not None else analyse(normalized),
+        candidates=CandidateSet(
+            source_letters=normalized.letters if identity_guard else None),
+        effort=like.effort if like is not None else "normal",
+        time_budget=like.time_budget if like is not None else None,
+        budget_exhausted=like.budget_exhausted if like is not None else False,
+    )
+    if like is not None:
+        result.non_prose_block = like.non_prose_block
+        result.structure = like.structure
+    return result
 
 
 def auto_solve(
@@ -657,6 +783,20 @@ def auto_solve(
     )
 
     spent = 0.0
+    if encodings.is_morse(normalized.original):
+        # Morse is a NOTATION, and setters put a cipher underneath it. 2023
+        # 6B (6,816 marks, a period-5 Vigenere) and 7B (1,515 marks, a
+        # 7-column transposition) were read below as a fixed-length code cut
+        # in threes and came back `weak` and `promising`; even a PLAIN Morse
+        # message did, because the encodings stage sits behind the
+        # letterless-input exit and never ran. Read the marks first, then
+        # solve the letters as a ciphertext in their own right.
+        layered = _solve_under_morse(
+            normalized, scorer=engine, effort=effort, top=top, seed=seed,
+            max_time=max_time, stages=stages)
+        if layered is not None:
+            return layered
+
     if fixed_codes.readings(normalized):
         # Checked before Trifid: a code of six marks read in threes looks
         # like a ternary stream (2024 9B went there and failed).
@@ -760,6 +900,32 @@ def auto_solve(
                       + (" (odd count: the final unpaired digit was left out)"
                          if odd else "")),
             ))
+            if best is None or best.confidence() != "strong":
+                # The same digits with the coordinates written as two blocks
+                # rather than interleaved. 2024 8B (3,026 digits) came back
+                # `weak` from the square above in five seconds and the branch
+                # returned; `seriated` reads it at `strong` in three. Its
+                # detector looks at thirteen split positions, so asking costs
+                # nothing on an interleaved square. It is handed every digit:
+                # it allows for a stray symbol itself.
+                started = time.monotonic()
+                found = seriated.solve(digits, scorer=engine, top=top,
+                                       seed=seed)
+                ranked = found.ranked()[:top]
+                for candidate in ranked:
+                    result.candidates.add(candidate)
+                best = result.candidates.best()
+                result.stages.append(StageReport(
+                    "Polybius (split coordinates)", "fractionating", ran=True,
+                    seconds=time.monotonic() - started,
+                    candidates=len(ranked),
+                    best_score=best.score if best else None,
+                    best_confidence=best.confidence() if best else None,
+                    note=("first coordinates written as one block, then the "
+                          "second" if ranked else
+                          "no split near the middle pairs the digits as "
+                          "letters"),
+                ))
             return result
         # The other all-digit family named above. A Nihilist message is sums
         # running up to 110, so its digit stream uses all ten digits and
@@ -802,6 +968,7 @@ def auto_solve(
     # tiles. No number of restarts could reach the right answer; taking the
     # block out found it immediately.
     block = find_low_alphabet_block(normalized.letters)
+    full_letters = normalized.letters
     if block is not None:
         start, end = block
         prose = normalized.letters[:start] + normalized.letters[end:]
@@ -903,6 +1070,7 @@ def auto_solve(
                 "they are probably a key, a number run, or steganography, "
                 "and the reading above covers the rest"
             )
+        _restore_block(result.candidates, full_letters, start, end)
 
     # A letters-only reading of a stream that is mostly not letters is a
     # reading of half a message, and no score can know that. The stage that
@@ -925,6 +1093,7 @@ def auto_solve(
         for report, best in reported:
             report.best_confidence = best.confidence()
 
+    _add_block_order_readings(result.candidates, engine)
     _add_reversed_readings(result.candidates, engine)
 
     if len(symbol_stream) >= paired.MINIMUM_SYMBOLS:
@@ -946,6 +1115,93 @@ REVERSAL_MARGIN = 0.25
 #: each, which is nothing beside the searches that produced them, but there
 #: is no point running it over a long tail of readings nobody will look at.
 REVERSAL_DEPTH = 10
+
+
+def _restore_block(candidates: CandidateSet, full_letters: str,
+                   start: int, end: int) -> None:
+    """Read the set-aside block with each substitution key, and record it.
+
+    The block is cut out so the search can find the key, but it is part of
+    the message: 2017 5A's published decrypt includes its 1,500 letters of
+    tiles, read with the same key, and a reading that leaves them out graded
+    63%. A monoalphabetic key applies letter by letter, so the whole message
+    can be read once the key is known. The full reading goes in
+    ``diagnostics["full_plaintext"]``; the plaintext and its score stay those
+    of the prose, which is what the key was judged on. Other methods are left
+    alone, since a transposition or a periodic key cannot be carried across a
+    cut.
+    """
+    for candidate in candidates.ranked():
+        if not candidate.method.startswith(substitution.METHOD):
+            continue
+        key = str(candidate.key)
+        if not key.startswith("key=") or len(key) != 30:
+            continue
+        mapping = dict(zip(ALPHABET, key[4:]))
+        prose = full_letters[:start] + full_letters[end:]
+        if "".join(mapping.get(c, c) for c in prose) != candidate.plaintext:
+            continue
+        candidate.diagnostics["full_plaintext"] = "".join(
+            mapping.get(c, c) for c in full_letters)
+
+
+#: How much better, per letter, a block permutation's reading must score with
+#: its blocks in reverse order before that order is offered. Only the joins
+#: between blocks change, so the signal is small: +0.071 on 2016 4B (period
+#: 25), against -0.07 to -0.41 on correctly ordered archive decrypts at
+#: periods 5 to 24.
+BLOCK_ORDER_MARGIN = 0.02
+
+
+def _add_block_order_readings(
+    candidates: CandidateSet, engine: EnglishScorer
+) -> None:
+    """Offer a block permutation's reading with its blocks the other way round.
+
+    2016 challenge 4B wrote its message backwards and then shuffled every
+    block of 25 letters the same way. Its length is a multiple of 25, so a
+    key exists that reads every block FORWARDS, and the solver found it: each
+    block was right and the blocks ran from the end of the letter to its
+    start. That came back `strong`, and the release runner's answer check
+    passed it, because every block is fluent. Against the published decrypt
+    it was 3.6%. Reading the whole text backwards does not help (that undoes
+    the order inside each block as well), so the block order is tried on its
+    own.
+
+    Only full blocks are reordered. With a ragged tail no single key gives
+    this reading, so it is not offered. Like the reversal check, the reading
+    is ADDED and the ranking decides.
+    """
+    for candidate in candidates.top(REVERSAL_DEPTH):
+        if not candidate.method.startswith(permutation.METHOD):
+            continue
+        size = candidate.diagnostics.get("period")
+        if not isinstance(size, int) or size < 2:
+            continue
+        text = candidate.plaintext
+        if len(text) % size or len(text) // size < 3:
+            continue
+        blocks = [text[i:i + size] for i in range(0, len(text), size)]
+        reordered = "".join(blocks[::-1])
+        gain = engine.normalised(reordered) - engine.normalised(text)
+        if gain < BLOCK_ORDER_MARGIN:
+            continue
+        diagnostics = dict(candidate.diagnostics)
+        annotate(diagnostics, reordered, engine)
+        diagnostics["block_order_reversed"] = True
+        diagnostics["block_order_gain_per_letter"] = round(gain, 3)
+        diagnostics["note"] = (
+            "every block read forwards but the blocks ran from the end; the "
+            "message was written backwards before it was enciphered"
+        )
+        candidates.add(Candidate(
+            method=f"{candidate.method} (blocks in reverse order)",
+            key=candidate.key,
+            score=engine.score(reordered),
+            plaintext=reordered,
+            diagnostics=diagnostics,
+            display=group_text(reordered) if candidate.display else None,
+        ))
 
 
 def _add_reversed_readings(

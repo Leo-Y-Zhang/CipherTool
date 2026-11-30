@@ -11,9 +11,10 @@ symbols -- survived the Polybius square search, bifid at every period 2 to 30,
 an ADFGX-style columnar at every width 2 to 12, and the whole pipeline at deep
 effort, always at `weak`.
 
-The setter's own hint on that page is *"Sometimes you need to look at
-something from a different angle to understand it"*, which is a hint about
-geometry rather than about keys.
+The same construction appears in 2024 7B, written in two alphabets (rows
+``a``-``e``, columns ``1``-``5``), under the title *"Sometimes you need to
+look at something from a different angle to understand it"*, which is a hint
+about geometry rather than about keys.
 
 Why it can be found without a key
 ---------------------------------
@@ -148,12 +149,16 @@ def pair_at(stream: str, split: int) -> list[str]:
     return [stream[i] + stream[split + i] for i in range(count)]
 
 
-def encipher(plaintext: str, square: str) -> str:
+def encipher(plaintext: str, square: str, *, rows: str = "12345",
+             columns: str = "12345") -> str:
     """Encipher with a 5x5 square, first coordinates then second coordinates.
 
     Written out so the family can be exercised on more than the one real
     message: a solver measured against nothing but its own single example is
     measured against nothing.
+
+    *rows* and *columns* are the labels each coordinate is written in. 2024
+    7B wrote the rows as ``a``-``e`` and the columns as ``1``-``5``.
     """
     size = 5
     firsts, seconds = [], []
@@ -161,19 +166,20 @@ def encipher(plaintext: str, square: str) -> str:
         if character not in square:
             continue
         row, column = divmod(square.index(character), size)
-        firsts.append(str(row + 1))
-        seconds.append(str(column + 1))
+        firsts.append(rows[row])
+        seconds.append(columns[column])
     return "".join(firsts) + "".join(seconds)
 
 
-def decipher(ciphertext: str, square: str) -> str:
+def decipher(ciphertext: str, square: str, *, rows: str = "12345",
+             columns: str = "12345") -> str:
     """Invert :func:`encipher`. Written out rather than inferred."""
     size = 5
     stream = "".join(ciphertext.split())
     split = len(stream) // 2
     out = []
     for cell in pair_at(stream, split):
-        row, column = int(cell[0]) - 1, int(cell[1]) - 1
+        row, column = rows.index(cell[0]), columns.index(cell[1])
         out.append(square[row * size + column])
     return "".join(out)
 
@@ -188,8 +194,7 @@ def detect(stream: str) -> Seriation | None:
     N coincidences.
     """
     stream = "".join(str(stream).split())
-    alphabet = set(stream)
-    if not 2 <= len(alphabet) <= MAX_SYMBOLS:
+    if not _labels_fit(stream):
         return None
     if len(stream) < 2 * MINIMUM_UNITS:
         return None
@@ -227,6 +232,31 @@ def detect(stream: str) -> Seriation | None:
         # carrying digits can do that, a letters-only plaintext cannot.
         return None
     return best
+
+
+def _labels_fit(stream: str) -> bool:
+    """True when the symbols could be the labels of a split square.
+
+    One alphabet of two to :data:`MAX_SYMBOLS` labels is the usual form. The
+    other is two alphabets, one per half: 2024 7B wrote its rows as ``a``-``e``
+    and its columns as ``1``-``5``, ten symbols in all, and the eight-symbol
+    limit refused it before the split was looked at. Two alphabets are only
+    accepted when they are disjoint and each one keeps to its own half of the
+    message, give or take :data:`SLACK`, so a stream that merely mixes ten
+    symbols is still refused here.
+    """
+    alphabet = set(stream)
+    if 2 <= len(alphabet) <= MAX_SYMBOLS:
+        return True
+    if len(alphabet) > 2 * MAX_SYMBOLS:
+        return False
+    middle = len(stream) // 2
+    first = set(stream[:middle - SLACK])
+    second = set(stream[middle + SLACK:])
+    return (bool(first) and bool(second) and not first & second
+            and 2 <= len(first) <= MAX_SYMBOLS
+            and 2 <= len(second) <= MAX_SYMBOLS
+            and first | second == alphabet)
 
 
 def solve(source, *, scorer=None, top: int = 5, seed: int | None = None,
