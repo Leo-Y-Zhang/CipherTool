@@ -1343,6 +1343,30 @@ not only the one that won.
 
 # Part 4: Transposition ciphers
 
+## Autokey restarted in blocks (`autokey_blocks.py`)
+
+2017 8B is a plaintext autokey (each letter keyed by the plaintext letter
+before it) with two twists: the chain restarts every 12 letters with primer
+A, and each word of the ciphertext is then written backwards. Word lengths
+survive, so a repeated word repeats its cipher except at the end that came
+from the previous word's last letter.
+
+### Why the primer costs nothing
+
+Decrypt a block with primer A and call the result `d`. In the Vigenere form
+the true plaintext is `p_j = d_j - k` at even places in the block and
+`d_j + k` at odd places, for primer `k`; in the Beaufort form every place
+moves by `+k`. So one decryption per block length gives the letter counts at
+even and odd places, and each of the 26 primers is just a shift of those
+counts. The chi-squared distance to English picks the primer.
+
+### The search
+
+Every block length from 2 to 40, plus no restart at all; both forms; the
+words as written and reversed. The four combinations whose letters look most
+like English are decrypted and scored. On 4,300 letters this is about a
+second.
+
 ## The family tell: letters moved, not changed
 
 Every cipher in this part is a **permutation of the plaintext letters**. No
@@ -3189,6 +3213,29 @@ single code book covers every letter. What is left is a substitution.
 ### Limitations
 
 Only units of three marks, two units to a letter, and at most 8 units per block.
+
+## Bit-plane word codes (`bitplanes.py`)
+
+2016 8B gave each letter a five-bit code and then wrote each word sideways:
+the first bit of every letter in the word, a `2`, the second bit of every
+letter, a `2`, and so on to the fifth. A three-letter word is therefore four
+groups of five marks, and the whole message is a stream of `0`, `1` and `2`
+that, read in its printed fives, has 135 different groups.
+
+### Recognising it
+
+Split the stream at one mark (each of the three is tried as the closing
+mark) and take the runs in fives (widths 3 to 8 are tried). Every run within
+a word must have the same length, because each run holds one bit of each of
+the word's letters. Random marks break that within a few words, so the test
+is exact; it also needs at least 20 words and no more than 26 different
+letter codes.
+
+### Solving
+
+Reading down the runs gives each letter's code. The codes are relabelled as
+letters, most frequent first, the word breaks are kept, and the
+substitution solver does the rest. The key printed is the code book.
 
 ## What a crib test does and does not claim (`cribs.py`)
 
