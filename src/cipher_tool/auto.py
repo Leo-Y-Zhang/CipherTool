@@ -49,8 +49,10 @@ from . import (
     aligned,
     atbash,
     autokey,
+    autokey_blocks,
     beaufort,
     bifid,
+    bitplanes,
     caesar,
     columnar,
     crossed,
@@ -436,6 +438,12 @@ def build_stages(effort: str, top: int, seed: int | None) -> list[Stage]:
               {"top": top, "max_key_length": max_key_length}),
         Stage("autokey", "polyalphabetic", "normal", 5.0, autokey.solve,
               {"top": top, "max_primer": max_primer, "seed": seed}),
+        # Autokey chains restarted every few letters, words as written or
+        # reversed (2017 8B: block 12, primer A, each word backwards). About
+        # a second on 4,300 letters, because the primer drops out of the
+        # search; see autokey_blocks.
+        Stage("autokey (restarted blocks)", "polyalphabetic", "normal", 1.0,
+              autokey_blocks.solve, {"top": top}),
         # Primers of 9 to 20 letters (2024 10A used 11). Only the two best
         # lengths are climbed, and the family is its own, so it runs after the
         # main families rather than taking their time.
@@ -796,6 +804,27 @@ def auto_solve(
             max_time=max_time, stages=stages)
         if layered is not None:
             return layered
+
+    if bitplanes.detect(normalized) is not None:
+        # Exact recognition (every plane of a word the same length), and a
+        # three-mark stream that would otherwise go to Trifid: 2016 8B did.
+        started = time.monotonic()
+        found = bitplanes.solve(
+            normalized, scorer=engine, top=top, seed=seed,
+            time_budget=max_time / 2 if max_time is not None else 60.0)
+        ranked = found.ranked()[:top]
+        result.candidates.extend(ranked)
+        best = result.candidates.best()
+        spent = time.monotonic() - started
+        result.stages.append(StageReport(
+            "Bit-plane word code", "substitution", ran=True,
+            seconds=spent, candidates=len(ranked),
+            best_score=best.score if best else None,
+            best_confidence=best.confidence() if best else None,
+            note="each word written one bit position at a time",
+        ))
+        if best is not None and best.confidence() == "strong":
+            return result
 
     if fixed_codes.readings(normalized):
         # Checked before Trifid: a code of six marks read in threes looks

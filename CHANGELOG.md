@@ -88,6 +88,21 @@ Add entries here as you work. Suggested headings: `Added`, `Changed`,
 
 ### Added
 
+- **`bitplanes.py` -- words written one bit position at a time.** 2016 8B
+  gave each letter a five-bit code and wrote every word as five runs of 0s
+  and 1s (bit 1 of each letter, then bit 2, ...), each run closed by a 2.
+  In its printed fives it looked like a ternary stream of 135 different
+  groups. Recognition is exact (every run of a word has the same length), so
+  it is checked before the fixed-code and Trifid routes; read back, it is a
+  substitution with the word breaks kept. 2016 8B: `strong`, letter perfect,
+  6.6 s.
+- **`autokey_blocks.py` -- autokey restarted in blocks, words as written or
+  reversed.** 2017 8B keyed each letter by the plaintext letter before it,
+  restarted the chain every 12 letters with primer A, then wrote each word
+  backwards. The primer drops out of the search (it only shifts alternate
+  places one way and the rest the other), so every block length to 40, both
+  forms and both word orders cost about a second on 4,300 letters. 2017 8B:
+  `strong`, letter perfect; it is the first stage run on that text.
 - **`fixed_codes.py` -- letters written as equal-length mark codes.** 2024
   9B wrote each letter as six of `|` `/` `\`. Read in threes it looked like
   a Trifid stream and went there. Every cut from 2 to 8 marks at every offset
