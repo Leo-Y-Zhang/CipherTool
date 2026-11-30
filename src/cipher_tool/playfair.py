@@ -229,9 +229,7 @@ DEFAULT_ITERATIONS = 150000
 DEFAULT_TEMPERATURE_PER_DIGRAPH = 0.030
 
 
-# ---------------------------------------------------------------------------
-# The square
-# ---------------------------------------------------------------------------
+# --- The square ---
 
 
 @dataclass(frozen=True)
@@ -456,9 +454,7 @@ def as_square(
     )
 
 
-# ---------------------------------------------------------------------------
-# Equivalent squares
-# ---------------------------------------------------------------------------
+# --- Equivalent squares ---
 
 
 def rotate_square(
@@ -510,9 +506,7 @@ def canonical_square(
     return rotate_square(square, rows=row, columns=column)
 
 
-# ---------------------------------------------------------------------------
-# Digraph preparation
-# ---------------------------------------------------------------------------
+# --- Digraph preparation ---
 
 
 def check_filler(
@@ -646,9 +640,7 @@ def prepare_text(
     )
 
 
-# ---------------------------------------------------------------------------
-# Validation
-# ---------------------------------------------------------------------------
+# --- Validation ---
 
 
 def _usable_omissions(letters: str, current: str) -> list[str]:
@@ -763,9 +755,7 @@ def validate_ciphertext(text: str, square: PlayfairSquare) -> list[str]:
     return problems
 
 
-# ---------------------------------------------------------------------------
-# Encryption and decryption
-# ---------------------------------------------------------------------------
+# --- Encryption and decryption ---
 
 
 #: The ordinary same-column rule: a pair sharing a column moves DOWN the
@@ -896,9 +886,7 @@ def decrypt(
     return "".join(out)
 
 
-# ---------------------------------------------------------------------------
-# The search: fitness functions
-# ---------------------------------------------------------------------------
+# --- The search: fitness functions ---
 
 
 def _encode_pairs(letters: str) -> list[tuple[int, int]]:
@@ -1060,9 +1048,7 @@ def _decrypt_values(
     return plain
 
 
-# ---------------------------------------------------------------------------
-# The search: moves
-# ---------------------------------------------------------------------------
+# --- The search: moves ---
 
 
 def _swap_rows(square: list[int], first: int, second: int) -> list[int]:
@@ -1160,9 +1146,7 @@ def _modify(square: list[int], rng: random.Random) -> list[int]:
     return list(reversed(square))
 
 
-# ---------------------------------------------------------------------------
-# The search: annealing, then polishing
-# ---------------------------------------------------------------------------
+# --- The search: annealing, then polishing ---
 
 
 @dataclass
@@ -1306,9 +1290,7 @@ def _search(
             break
 
 
-# ---------------------------------------------------------------------------
-# solve
-# ---------------------------------------------------------------------------
+# --- solve ---
 
 
 def _trimmed(results: CandidateSet, top: int) -> CandidateSet:

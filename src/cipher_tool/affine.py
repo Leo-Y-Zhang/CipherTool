@@ -98,9 +98,7 @@ from .statistics import chi_squared_english
 METHOD = "Affine"
 
 
-# ---------------------------------------------------------------------------
-# Modular arithmetic, written out rather than imported
-# ---------------------------------------------------------------------------
+# --- Modular arithmetic, written out rather than imported ---
 
 
 def extended_gcd(a: int, b: int) -> tuple[int, int, int]:
@@ -168,9 +166,7 @@ def valid_multipliers() -> tuple[int, ...]:
     return VALID_MULTIPLIERS
 
 
-# ---------------------------------------------------------------------------
-# Key and input validation
-# ---------------------------------------------------------------------------
+# --- Key and input validation ---
 
 
 def _check_key(a: int, b: int) -> tuple[int, int]:
@@ -211,9 +207,7 @@ def _require_text(text: str) -> str:
     return text
 
 
-# ---------------------------------------------------------------------------
-# Encryption and decryption
-# ---------------------------------------------------------------------------
+# --- Encryption and decryption ---
 
 
 def encrypt(text: str, a: int, b: int) -> str:
@@ -265,9 +259,7 @@ def describe_key(a: int, b: int) -> str:
     return ""
 
 
-# ---------------------------------------------------------------------------
-# Solver
-# ---------------------------------------------------------------------------
+# --- Solver ---
 
 
 def _ranks(values: Sequence[float], *, best_is_lowest: bool) -> list[int]:

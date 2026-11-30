@@ -25,9 +25,7 @@ from __future__ import annotations
 
 from typing import Final, Mapping
 
-# ---------------------------------------------------------------------------
-# Letter frequencies (percentage of letters in ordinary English prose)
-# ---------------------------------------------------------------------------
+# --- Letter frequencies (percentage of letters in ordinary English prose) ---
 ENGLISH_LETTER_FREQUENCY: Final[Mapping[str, float]] = {
     "A": 8.17,
     "B": 1.49,

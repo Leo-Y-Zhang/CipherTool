@@ -118,9 +118,7 @@ _KEY_LABEL = {BEAUFORT: "beaufort", VARIANT: "variant-beaufort"}
 ENGLISH_THRESHOLD = -1.80
 
 
-# ---------------------------------------------------------------------------
-# Key handling
-# ---------------------------------------------------------------------------
+# --- Key handling ---
 
 
 def _require_key(key: str) -> str:
@@ -175,9 +173,7 @@ def _combine(text: str, key: str, operation: str) -> str:
     return from_numbers(out)
 
 
-# ---------------------------------------------------------------------------
-# The ciphers
-# ---------------------------------------------------------------------------
+# --- The ciphers ---
 
 
 def beaufort_encrypt(text: str, key: str) -> str:
@@ -242,9 +238,7 @@ def decrypt(text: str, key: str, *, variant: bool = False) -> str:
     return variant_decrypt(text, key) if variant else beaufort_decrypt(text, key)
 
 
-# ---------------------------------------------------------------------------
-# Column solving
-# ---------------------------------------------------------------------------
+# --- Column solving ---
 
 
 def _decrypt_values(
@@ -384,9 +378,7 @@ def _hill_climb(
     return current, best_score, sweeps, budget_hit
 
 
-# ---------------------------------------------------------------------------
-# The solver
-# ---------------------------------------------------------------------------
+# --- The solver ---
 
 
 def solve(

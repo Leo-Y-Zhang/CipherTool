@@ -219,9 +219,7 @@ def decrypt(
     return "".join(out)
 
 
-# ---------------------------------------------------------------------------
-# Attack
-# ---------------------------------------------------------------------------
+# --- Attack ---
 
 
 def default_squares(keywords: Sequence[str] = ()) -> list[PolybiusSquare]:
@@ -388,9 +386,7 @@ def solve(
     return CandidateSet(candidates.top(top))
 
 
-# ---------------------------------------------------------------------------
-# Searching for an unknown square
-# ---------------------------------------------------------------------------
+# --- Searching for an unknown square ---
 
 #: The twenty-five cells of a 5x5 square, with J folded into I as usual.
 SQUARE_ALPHABET = "ABCDEFGHIKLMNOPQRSTUVWXYZ"

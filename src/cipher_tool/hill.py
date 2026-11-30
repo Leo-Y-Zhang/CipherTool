@@ -98,9 +98,7 @@ FILLER = "X"
 Matrix = list[list[int]]
 
 
-# ---------------------------------------------------------------------------
-# Errors
-# ---------------------------------------------------------------------------
+# --- Errors ---
 
 
 class NotInvertibleError(ValueError):
@@ -137,9 +135,7 @@ class NotInvertibleError(ValueError):
         super().__init__(message)
 
 
-# ---------------------------------------------------------------------------
-# Modular arithmetic
-# ---------------------------------------------------------------------------
+# --- Modular arithmetic ---
 
 
 def extended_gcd(a: int, b: int) -> tuple[int, int, int]:
@@ -203,9 +199,7 @@ def modular_inverse(a: int, m: int) -> int:
     return x % m
 
 
-# ---------------------------------------------------------------------------
-# Matrix basics, written out rather than imported
-# ---------------------------------------------------------------------------
+# --- Matrix basics, written out rather than imported ---
 
 
 def validate_matrix(
@@ -532,9 +526,7 @@ def is_invertible(
     return math.gcd(determinant(reduced, modulus), modulus) == 1
 
 
-# ---------------------------------------------------------------------------
-# Keys as text
-# ---------------------------------------------------------------------------
+# --- Keys as text ---
 
 
 def key_from_string(key: str, *, modulus: int = ALPHABET_SIZE) -> Matrix:
@@ -611,9 +603,7 @@ def describe_matrix(matrix: Sequence[Sequence[int]]) -> str:
     return f"key={matrix_to_string(reduced)} matrix=[{rows}]"
 
 
-# ---------------------------------------------------------------------------
-# Encryption and decryption
-# ---------------------------------------------------------------------------
+# --- Encryption and decryption ---
 
 
 def encrypt(
@@ -720,9 +710,7 @@ def _validate_filler(filler: str) -> str:
     return cleaned
 
 
-# ---------------------------------------------------------------------------
-# How big is the key space, really
-# ---------------------------------------------------------------------------
+# --- How big is the key space, really ---
 
 
 def search_space_size(size: int, modulus: int = ALPHABET_SIZE) -> int:
@@ -793,9 +781,7 @@ def brute_force_feasible(size: int) -> bool:
     return size == 2
 
 
-# ---------------------------------------------------------------------------
-# The real attack: known plaintext
-# ---------------------------------------------------------------------------
+# --- The real attack: known plaintext ---
 
 
 @dataclass(frozen=True)
@@ -1084,9 +1070,7 @@ def _block_selections(
             return
 
 
-# ---------------------------------------------------------------------------
-# Search machinery for the 2 x 2 exhaustive attack
-# ---------------------------------------------------------------------------
+# --- Search machinery for the 2 x 2 exhaustive attack ---
 
 
 class HillSearchResult(CandidateSet):
@@ -1164,9 +1148,7 @@ def _row_order(digraphs: Sequence[float]) -> list[int]:
     return sorted(range(len(digraphs)), key=lambda index: -digraphs[index])
 
 
-# ---------------------------------------------------------------------------
-# solve
-# ---------------------------------------------------------------------------
+# --- solve ---
 
 
 def solve(

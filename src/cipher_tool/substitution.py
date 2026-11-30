@@ -141,9 +141,7 @@ WINDOW = 4
 MAX_CLIMB_PASSES = 500
 
 
-# ---------------------------------------------------------------------------
-# Small helpers
-# ---------------------------------------------------------------------------
+# --- Small helpers ---
 
 
 def _letters_of(source: str | NormalizedText) -> str:
@@ -167,9 +165,7 @@ def _single_letter(value: object, role: str) -> str:
     return cleaned
 
 
-# ---------------------------------------------------------------------------
-# The key
-# ---------------------------------------------------------------------------
+# --- The key ---
 
 
 class SubstitutionKey:
@@ -468,9 +464,7 @@ class SubstitutionKey:
         )
 
 
-# ---------------------------------------------------------------------------
-# Key coercion for the public functions
-# ---------------------------------------------------------------------------
+# --- Key coercion for the public functions ---
 
 
 def _coerce_key(
@@ -509,9 +503,7 @@ def _require_complete(key: SubstitutionKey, role: str) -> SubstitutionKey:
     return key
 
 
-# ---------------------------------------------------------------------------
-# Encryption and decryption
-# ---------------------------------------------------------------------------
+# --- Encryption and decryption ---
 
 
 def decrypt(
@@ -539,9 +531,7 @@ def encrypt(
     return resolved.inverse().apply(text)
 
 
-# ---------------------------------------------------------------------------
-# Frequency analysis
-# ---------------------------------------------------------------------------
+# --- Frequency analysis ---
 
 
 def frequency_guess(source: str | NormalizedText) -> SubstitutionKey:
@@ -565,9 +555,7 @@ def frequency_guess(source: str | NormalizedText) -> SubstitutionKey:
     return SubstitutionKey(dict(zip(ordered, ENGLISH_FREQUENCY_ORDER)))
 
 
-# ---------------------------------------------------------------------------
-# The objective function
-# ---------------------------------------------------------------------------
+# --- The objective function ---
 
 
 def _window_total(
@@ -620,9 +608,7 @@ def _plain_indices(mapping: Mapping[str, str]) -> list[int]:
     return [ord(mapping[letter]) - 65 for letter in ALPHABET]
 
 
-# ---------------------------------------------------------------------------
-# Hill climbing
-# ---------------------------------------------------------------------------
+# --- Hill climbing ---
 
 
 class _HillClimber:
@@ -817,9 +803,7 @@ class _HillClimber:
         return current, total, cut_short
 
 
-# ---------------------------------------------------------------------------
-# Building start keys
-# ---------------------------------------------------------------------------
+# --- Building start keys ---
 
 
 #: Plaintext letters a climb can put where a Q belongs. All rare, so the
@@ -938,9 +922,7 @@ def _random_key(fixed: Mapping[str, str], rng: random.Random) -> dict[str, str]:
     return key
 
 
-# ---------------------------------------------------------------------------
-# Cribs
-# ---------------------------------------------------------------------------
+# --- Cribs ---
 
 
 def apply_crib(
@@ -1024,9 +1006,7 @@ def crib_positions(
     ]
 
 
-# ---------------------------------------------------------------------------
-# Word patterns
-# ---------------------------------------------------------------------------
+# --- Word patterns ---
 
 
 def analyse_words(
@@ -1079,9 +1059,7 @@ def analyse_words(
     return results
 
 
-# ---------------------------------------------------------------------------
-# The solver
-# ---------------------------------------------------------------------------
+# --- The solver ---
 
 
 def solve(

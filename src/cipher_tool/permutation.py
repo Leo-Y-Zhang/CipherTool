@@ -109,9 +109,7 @@ MIN_PERIOD = 2
 METHOD = "Block permutation"
 
 
-# ---------------------------------------------------------------------------
-# The cipher
-# ---------------------------------------------------------------------------
+# --- The cipher ---
 
 
 def _coerce_key(key: str | Sequence[int]) -> tuple[int, ...]:
@@ -198,9 +196,7 @@ def decrypt(text: str, key: str | Sequence[int]) -> str:
     return "".join(out)
 
 
-# ---------------------------------------------------------------------------
-# The attack
-# ---------------------------------------------------------------------------
+# --- The attack ---
 
 
 def _stripes(values: Sequence[int], period: int) -> list[list[int]]:

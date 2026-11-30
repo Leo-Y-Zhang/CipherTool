@@ -52,9 +52,7 @@ from .reference import (
     RANDOM_IC,
 )
 
-# ---------------------------------------------------------------------------
-# Primitive measurements
-# ---------------------------------------------------------------------------
+# --- Primitive measurements ---
 
 
 def letter_counts(text: str) -> dict[str, int]:
@@ -144,9 +142,7 @@ def prime_factors(number: int) -> list[int]:
     return factors
 
 
-# ---------------------------------------------------------------------------
-# Repeated sequences and Kasiski
-# ---------------------------------------------------------------------------
+# --- Repeated sequences and Kasiski ---
 
 
 def repeated_ngrams(
@@ -261,9 +257,7 @@ def ic_by_period(text: str, maximum_period: int = 20) -> list[tuple[int, float]]
     return results
 
 
-# ---------------------------------------------------------------------------
-# The full analysis report
-# ---------------------------------------------------------------------------
+# --- The full analysis report ---
 
 
 @dataclass
@@ -376,9 +370,7 @@ def analyse(
     return stats
 
 
-# ---------------------------------------------------------------------------
-# Heuristics -- explicitly NOT conclusions
-# ---------------------------------------------------------------------------
+# --- Heuristics -- explicitly NOT conclusions ---
 
 #: Below this many letters, IC and chi-squared are too noisy to lean on.
 RELIABLE_SAMPLE = 100
@@ -748,9 +740,7 @@ def _kasiski_shortlist(votes: Counter, limit: int = 6) -> list[tuple[int, int]]:
     return kept
 
 
-# ---------------------------------------------------------------------------
-# Rendering
-# ---------------------------------------------------------------------------
+# --- Rendering ---
 
 
 def render_report(stats: TextStatistics, *, width: int = 76) -> str:

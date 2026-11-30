@@ -123,9 +123,7 @@ class PatternIndex:
         return found[:limit] if limit else list(found)
 
 
-# ---------------------------------------------------------------------------
-# Turning a pattern match into letter equations
-# ---------------------------------------------------------------------------
+# --- Turning a pattern match into letter equations ---
 
 
 @dataclass(frozen=True)

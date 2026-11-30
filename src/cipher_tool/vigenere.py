@@ -200,9 +200,7 @@ MAXIMUM_BRUTE_FORCE_LENGTH = 4
 _QUADGRAM_CONTEXT = ALPHABET_SIZE**3  # 17576, the sliding-window modulus
 
 
-# ---------------------------------------------------------------------------
-# Input handling
-# ---------------------------------------------------------------------------
+# --- Input handling ---
 
 
 def _letters_of(source: str | NormalizedText) -> str:
@@ -234,9 +232,7 @@ def _key_values(key: str) -> list[int]:
     return to_numbers(cleaned)
 
 
-# ---------------------------------------------------------------------------
-# Encryption and decryption
-# ---------------------------------------------------------------------------
+# --- Encryption and decryption ---
 
 
 def encrypt(text: str, key: str) -> str:
@@ -301,9 +297,7 @@ def render_tabula_recta() -> str:
     return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
-# Column fitting: one Caesar shift at a time
-# ---------------------------------------------------------------------------
+# --- Column fitting: one Caesar shift at a time ---
 
 
 def column_shift_fits(column: str) -> list[float]:
@@ -357,9 +351,7 @@ def best_shift_for_column(column: str) -> tuple[int, float, float]:
     return best, fits[best], average
 
 
-# ---------------------------------------------------------------------------
-# Method 1: Kasiski examination
-# ---------------------------------------------------------------------------
+# --- Method 1: Kasiski examination ---
 
 
 @dataclass(frozen=True)
@@ -526,9 +518,7 @@ def kasiski_analysis(
     )
 
 
-# ---------------------------------------------------------------------------
-# Method 2: Index of Coincidence by period
-# ---------------------------------------------------------------------------
+# --- Method 2: Index of Coincidence by period ---
 
 
 @dataclass(frozen=True)
@@ -596,9 +586,7 @@ def ic_analysis(
     return rows
 
 
-# ---------------------------------------------------------------------------
-# Method 3: chi-squared column fit
-# ---------------------------------------------------------------------------
+# --- Method 3: chi-squared column fit ---
 
 
 @dataclass(frozen=True)
@@ -716,9 +704,7 @@ def column_fit_analysis(
     return rows
 
 
-# ---------------------------------------------------------------------------
-# The combined key-length shortlist
-# ---------------------------------------------------------------------------
+# --- The combined key-length shortlist ---
 
 
 @dataclass
@@ -927,9 +913,7 @@ def describe_key_lengths(evidence: Sequence[KeyLengthEvidence]) -> str:
     return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
-# Key recovery
-# ---------------------------------------------------------------------------
+# --- Key recovery ---
 
 
 def _decrypt_values(values: Sequence[int], key_values: Sequence[int]) -> list[int]:
@@ -1108,9 +1092,7 @@ def refine_key(
     )
 
 
-# ---------------------------------------------------------------------------
-# Exhaustive search for short keys
-# ---------------------------------------------------------------------------
+# --- Exhaustive search for short keys ---
 
 
 @dataclass(frozen=True)
@@ -1230,9 +1212,7 @@ def brute_force_length(
     )
 
 
-# ---------------------------------------------------------------------------
-# The solver
-# ---------------------------------------------------------------------------
+# --- The solver ---
 
 
 def _out_of_time(deadline: float | None) -> bool:

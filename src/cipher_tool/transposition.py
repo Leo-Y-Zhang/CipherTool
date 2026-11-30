@@ -155,9 +155,7 @@ DEFAULT_REFINE = 40
 WINDOW = 8
 
 
-# ---------------------------------------------------------------------------
-# Routes
-# ---------------------------------------------------------------------------
+# --- Routes ---
 
 
 @dataclass(frozen=True)
@@ -522,9 +520,7 @@ def _resolve_route(value: str | Route, what: str) -> Route:
     return route
 
 
-# ---------------------------------------------------------------------------
-# Grid shapes
-# ---------------------------------------------------------------------------
+# --- Grid shapes ---
 
 
 def grid_shapes(
@@ -585,9 +581,7 @@ def is_ragged(length: int, rows: int, cols: int) -> bool:
     return rows * cols != length
 
 
-# ---------------------------------------------------------------------------
-# Encryption and decryption
-# ---------------------------------------------------------------------------
+# --- Encryption and decryption ---
 
 
 def encrypt(
@@ -714,9 +708,7 @@ def _grid_shape(grid: Grid) -> tuple[int, int]:
     return len(grid), cols
 
 
-# ---------------------------------------------------------------------------
-# The attack
-# ---------------------------------------------------------------------------
+# --- The attack ---
 
 
 def worst_window_score(
@@ -986,9 +978,7 @@ def solve(
     return results
 
 
-# ---------------------------------------------------------------------------
-# The family dispatcher
-# ---------------------------------------------------------------------------
+# --- The family dispatcher ---
 
 #: Relative cost of each family, used to share out a time budget. The columnar
 #: search is by far the most expensive (it searches permutations), the rail
@@ -1154,9 +1144,7 @@ def solve_all(
     return merged
 
 
-# ---------------------------------------------------------------------------
-# Validation helpers
-# ---------------------------------------------------------------------------
+# --- Validation helpers ---
 
 
 def _check_int(value: Any, name: str, minimum: int) -> int:

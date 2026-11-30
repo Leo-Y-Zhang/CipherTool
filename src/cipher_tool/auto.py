@@ -279,9 +279,7 @@ class AutoResult:
         return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
-# Stage definitions
-# ---------------------------------------------------------------------------
+# --- Stage definitions ---
 
 #: Each stage: name, family it belongs to, minimum effort level, relative cost
 #: weight (for dividing a time budget), and the call itself.
@@ -651,9 +649,7 @@ def order_stages(stages: Sequence[Stage], stats: TextStatistics) -> list[Stage]:
 BIFID_PRIORITY_MAX_IC = 0.056
 
 
-# ---------------------------------------------------------------------------
-# The pipeline
-# ---------------------------------------------------------------------------
+# --- The pipeline ---
 
 
 #: Fewest decoded letters before a Morse paste is solved as a ciphertext.

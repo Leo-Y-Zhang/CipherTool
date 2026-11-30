@@ -175,9 +175,7 @@ DOUBLE_REFINE_SHAPES = 3
 METHOD_DOUBLE = "Double columnar transposition"
 
 
-# ---------------------------------------------------------------------------
-# Keys
-# ---------------------------------------------------------------------------
+# --- Keys ---
 
 
 def key_order(keyword: str) -> tuple[int, ...]:
@@ -278,9 +276,7 @@ def _check_filler(filler: str) -> str:
     return cleaned
 
 
-# ---------------------------------------------------------------------------
-# The ragged grid
-# ---------------------------------------------------------------------------
+# --- The ragged grid ---
 
 
 def column_lengths(length: int, count: int) -> list[int]:
@@ -328,9 +324,7 @@ def grid_rows(length: int, count: int) -> int:
     return -(-length // count)
 
 
-# ---------------------------------------------------------------------------
-# Encryption and decryption
-# ---------------------------------------------------------------------------
+# --- Encryption and decryption ---
 
 
 def encrypt(
@@ -439,9 +433,7 @@ def _pad(letters: str, count: int, filler: str) -> str:
     return letters + filler * shortfall
 
 
-# ---------------------------------------------------------------------------
-# Double columnar transposition
-# ---------------------------------------------------------------------------
+# --- Double columnar transposition ---
 
 
 def encrypt_double(
@@ -493,9 +485,7 @@ def decrypt_double(
     return plaintext
 
 
-# ---------------------------------------------------------------------------
-# Column-pair statistics
-# ---------------------------------------------------------------------------
+# --- Column-pair statistics ---
 
 
 @lru_cache(maxsize=4)
@@ -581,9 +571,7 @@ def arrangement_score(
     return total
 
 
-# ---------------------------------------------------------------------------
-# Searching one key length
-# ---------------------------------------------------------------------------
+# --- Searching one key length ---
 
 
 def _blocks_for_pattern(
@@ -800,9 +788,7 @@ def _propose_orders(
     return shortlist, tried, patterns_total, budget_hit
 
 
-# ---------------------------------------------------------------------------
-# The attack
-# ---------------------------------------------------------------------------
+# --- The attack ---
 
 
 def solve(

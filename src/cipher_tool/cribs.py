@@ -107,9 +107,7 @@ DEFAULT_LIMIT = 12
 MAXIMUM_VOTED_KEY_LENGTH = 20
 
 
-# ---------------------------------------------------------------------------
-# Input handling
-# ---------------------------------------------------------------------------
+# --- Input handling ---
 
 
 def _letters_of(source: str | NormalizedText) -> str:
@@ -196,9 +194,7 @@ def _occurrences(haystack: str, needle: str) -> tuple[int, ...]:
     return tuple(found)
 
 
-# ---------------------------------------------------------------------------
-# Monoalphabetic substitution
-# ---------------------------------------------------------------------------
+# --- Monoalphabetic substitution ---
 
 
 @dataclass(frozen=True)
@@ -352,9 +348,7 @@ def substitution_placements(
     return placements
 
 
-# ---------------------------------------------------------------------------
-# Caesar and affine
-# ---------------------------------------------------------------------------
+# --- Caesar and affine ---
 
 
 @dataclass(frozen=True)
@@ -463,9 +457,7 @@ def affine_placements(
     return results
 
 
-# ---------------------------------------------------------------------------
-# Vigenere
-# ---------------------------------------------------------------------------
+# --- Vigenere ---
 
 
 @dataclass(frozen=True)
@@ -742,9 +734,7 @@ def word_key_fragments(
     return found
 
 
-# ---------------------------------------------------------------------------
-# Transposition
-# ---------------------------------------------------------------------------
+# --- Transposition ---
 
 
 @dataclass
@@ -904,9 +894,7 @@ def transposition_crib_help(
     )
 
 
-# ---------------------------------------------------------------------------
-# Suggested cribs
-# ---------------------------------------------------------------------------
+# --- Suggested cribs ---
 
 
 def suggest_cribs(
@@ -972,9 +960,7 @@ def describe_suggestions(
     )
 
 
-# ---------------------------------------------------------------------------
-# The combined report
-# ---------------------------------------------------------------------------
+# --- The combined report ---
 
 
 @dataclass

@@ -164,9 +164,7 @@ DEFAULT_MIN_KEYWORD = 3
 DEFAULT_MAX_KEYWORD = 12
 
 
-# ---------------------------------------------------------------------------
-# Building the alphabet
-# ---------------------------------------------------------------------------
+# --- Building the alphabet ---
 
 
 def deduplicate(keyword: str) -> str:
@@ -289,9 +287,7 @@ def invert_alphabet(alphabet: str) -> str:
     return "".join(row)
 
 
-# ---------------------------------------------------------------------------
-# Encryption and decryption
-# ---------------------------------------------------------------------------
+# --- Encryption and decryption ---
 
 
 def encrypt_with_alphabet(text: str, alphabet: str) -> str:
@@ -337,9 +333,7 @@ def decrypt(
     )
 
 
-# ---------------------------------------------------------------------------
-# Keyword recovery from a recovered alphabet
-# ---------------------------------------------------------------------------
+# --- Keyword recovery from a recovered alphabet ---
 
 
 @dataclass(frozen=True)
@@ -575,9 +569,7 @@ def describe_alphabet(alphabet: str, *, limit: int | None = 10) -> str:
     return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
-# The attack
-# ---------------------------------------------------------------------------
+# --- The attack ---
 
 
 def _default_words(scorer: EnglishScorer) -> list[str]:

@@ -478,9 +478,7 @@ class CandidateSet:
         return best is not None and self.is_identity(best)
 
 
-# ---------------------------------------------------------------------------
-# Rendering
-# ---------------------------------------------------------------------------
+# --- Rendering ---
 
 _UNCERTAINTY_NOTE = (
     "These are ranked guesses from a statistical search, not conclusions. "

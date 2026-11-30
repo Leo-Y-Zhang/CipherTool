@@ -265,9 +265,7 @@ def describe(report: PairedReport) -> str:
     return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
-# Internals
-# ---------------------------------------------------------------------------
+# --- Internals ---
 
 
 def _clean_prefix(tokens: Sequence[str]) -> int:

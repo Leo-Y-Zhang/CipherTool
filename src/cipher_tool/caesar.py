@@ -76,9 +76,7 @@ from .scoring import EnglishScorer, annotate, default_scorer
 METHOD = "Caesar shift"
 
 
-# ---------------------------------------------------------------------------
-# Key and input validation
-# ---------------------------------------------------------------------------
+# --- Key and input validation ---
 
 
 def _check_shift(shift: int) -> int:
@@ -107,9 +105,7 @@ def _require_text(text: str) -> str:
     return text
 
 
-# ---------------------------------------------------------------------------
-# Encryption and decryption
-# ---------------------------------------------------------------------------
+# --- Encryption and decryption ---
 
 
 def _apply_shift(letters: str, shift: int) -> str:
@@ -155,9 +151,7 @@ def all_shifts(text: str) -> list[tuple[int, str]]:
             for shift in range(ALPHABET_SIZE)]
 
 
-# ---------------------------------------------------------------------------
-# The frequency-fitting attack
-# ---------------------------------------------------------------------------
+# --- The frequency-fitting attack ---
 
 
 def chi_squared_by_shift(text: str) -> list[tuple[int, float]]:
@@ -214,9 +208,7 @@ def best_shift_by_chi_squared(text: str) -> int:
     return min(chi_squared_by_shift(text), key=lambda row: (row[1], row[0]))[0]
 
 
-# ---------------------------------------------------------------------------
-# Solver
-# ---------------------------------------------------------------------------
+# --- Solver ---
 
 
 def _ranks(values: Sequence[float], *, best_is_lowest: bool) -> list[int]:

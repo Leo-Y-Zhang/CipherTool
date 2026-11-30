@@ -76,9 +76,7 @@ DEFAULT_MAX_RAILS = 20
 METHOD = "Rail fence"
 
 
-# ---------------------------------------------------------------------------
-# The zigzag itself
-# ---------------------------------------------------------------------------
+# --- The zigzag itself ---
 
 
 def cycle_length(rails: int) -> int:
@@ -127,9 +125,7 @@ def rail_counts(length: int, rails: int, offset: int = 0) -> list[int]:
     return counts
 
 
-# ---------------------------------------------------------------------------
-# Encryption and decryption
-# ---------------------------------------------------------------------------
+# --- Encryption and decryption ---
 
 
 def encrypt(text: str, rails: int, offset: int = 0) -> str:
@@ -192,9 +188,7 @@ def decrypt(text: str, rails: int, offset: int = 0) -> str:
     return "".join(out)
 
 
-# ---------------------------------------------------------------------------
-# The attack
-# ---------------------------------------------------------------------------
+# --- The attack ---
 
 
 def solve(
@@ -305,9 +299,7 @@ def solve(
     return results
 
 
-# ---------------------------------------------------------------------------
-# Key validation
-# ---------------------------------------------------------------------------
+# --- Key validation ---
 
 
 def _check_rails(rails: int) -> None:

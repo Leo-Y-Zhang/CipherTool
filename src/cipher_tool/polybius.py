@@ -77,9 +77,7 @@ from .candidates import Candidate, CandidateSet
 from .normalize import ALPHABET, NormalizedText, fold_to_ascii
 from .scoring import EnglishScorer, annotate, default_scorer
 
-# ---------------------------------------------------------------------------
-# Alphabets and label sets
-# ---------------------------------------------------------------------------
+# --- Alphabets and label sets ---
 
 DIGITS: Final[str] = "0123456789"
 
@@ -205,9 +203,7 @@ def keyed_alphabet(
     return "".join(ordered)
 
 
-# ---------------------------------------------------------------------------
-# The square
-# ---------------------------------------------------------------------------
+# --- The square ---
 
 
 class PolybiusSquare:
@@ -633,9 +629,7 @@ class PolybiusSquare:
         return cls.six_by_six(keyword, row_labels=ADFGVX_LABELS)
 
 
-# ---------------------------------------------------------------------------
-# Module-level encrypt/decrypt in the toolkit's standard shape
-# ---------------------------------------------------------------------------
+# --- Module-level encrypt/decrypt in the toolkit's standard shape ---
 
 
 def _as_square(square: PolybiusSquare | str | None) -> PolybiusSquare:
@@ -662,9 +656,7 @@ def decrypt(text: str, square: PolybiusSquare | str | None = None) -> str:
     return _as_square(square).decode(text)
 
 
-# ---------------------------------------------------------------------------
-# Attack
-# ---------------------------------------------------------------------------
+# --- Attack ---
 
 
 def _observed_symbols(stream: str) -> str:
@@ -895,9 +887,7 @@ def solve(
     return CandidateSet(candidates.top(top))
 
 
-# ---------------------------------------------------------------------------
-# Searching for an unknown square
-# ---------------------------------------------------------------------------
+# --- Searching for an unknown square ---
 
 #: Restarts for the substitution climb that recovers the cell alphabet.
 DEFAULT_UNKNOWN_RESTARTS = 30

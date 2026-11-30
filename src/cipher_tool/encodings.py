@@ -160,9 +160,7 @@ MIN_MORSE_TOKENS = 3
 #: a stricter standard (see the module docstring) and requires all of them.
 MIN_PRINTABLE_RATIO = 0.9
 
-# ---------------------------------------------------------------------------
-# Byte helpers
-# ---------------------------------------------------------------------------
+# --- Byte helpers ---
 
 #: Printable ASCII plus tab, newline and carriage return.
 _PRINTABLE_BYTES = frozenset(range(32, 127)) | {9, 10, 13}
@@ -234,9 +232,7 @@ def _confidence_for(data: bytes) -> str:
     return "possible"
 
 
-# ---------------------------------------------------------------------------
-# Guesses
-# ---------------------------------------------------------------------------
+# --- Guesses ---
 
 
 @dataclass(frozen=True)
@@ -275,9 +271,7 @@ class EncodingGuess:
         )
 
 
-# ---------------------------------------------------------------------------
-# Hexadecimal
-# ---------------------------------------------------------------------------
+# --- Hexadecimal ---
 
 #: Layout characters that a transcription may put between hexadecimal bytes.
 _SEPARATORS = re.compile(r"[\s,:;|_-]+")
@@ -365,9 +359,7 @@ def is_hex(text: str) -> bool:
     return _examine_hex(text) is not None
 
 
-# ---------------------------------------------------------------------------
-# Binary
-# ---------------------------------------------------------------------------
+# --- Binary ---
 
 
 def _binary_tokens(text: str) -> list[str]:
@@ -496,9 +488,7 @@ def is_binary(text: str) -> bool:
     return _examine_binary(text) is not None
 
 
-# ---------------------------------------------------------------------------
-# Decimal ASCII
-# ---------------------------------------------------------------------------
+# --- Decimal ASCII ---
 
 _NUMBER_SPLIT = re.compile(r"[\s,;|]+")
 
@@ -836,9 +826,7 @@ def is_morse(text: str) -> bool:
     return _examine_morse(text) is not None
 
 
-# ---------------------------------------------------------------------------
-# Identification
-# ---------------------------------------------------------------------------
+# --- Identification ---
 
 _CONFIDENCE_RANK = {"likely": 0, "possible": 1}
 
@@ -876,9 +864,7 @@ def identify(text: str) -> list[EncodingGuess]:
     return found
 
 
-# ---------------------------------------------------------------------------
-# Solver
-# ---------------------------------------------------------------------------
+# --- Solver ---
 
 
 def solve(

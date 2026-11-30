@@ -182,9 +182,7 @@ ATTACK_CAVEAT = (
 )
 
 
-# ---------------------------------------------------------------------------
-# Argument handling
-# ---------------------------------------------------------------------------
+# --- Argument handling ---
 
 
 def _require_primer(primer: str) -> str:
@@ -213,9 +211,7 @@ def _resolve_mode(mode: str) -> str:
     return resolved
 
 
-# ---------------------------------------------------------------------------
-# The ciphers
-# ---------------------------------------------------------------------------
+# --- The ciphers ---
 
 
 def plaintext_autokey_encrypt(text: str, primer: str) -> str:
@@ -316,9 +312,7 @@ def decrypt(text: str, primer: str, *, mode: str = PLAINTEXT) -> str:
     return ciphertext_autokey_decrypt(text, primer)
 
 
-# ---------------------------------------------------------------------------
-# Working on encoded values (the solver's hot path)
-# ---------------------------------------------------------------------------
+# --- Working on encoded values (the solver's hot path) ---
 
 
 def _plaintext_values(
@@ -372,9 +366,7 @@ def _chain_values(
     return out
 
 
-# ---------------------------------------------------------------------------
-# Attack on the plaintext autokey
-# ---------------------------------------------------------------------------
+# --- Attack on the plaintext autokey ---
 
 
 def initial_primer(letters: str, size: int) -> tuple[list[int], list[float]]:
@@ -498,9 +490,7 @@ def _exhaustive_primer(
     return best_primer, best_score, False
 
 
-# ---------------------------------------------------------------------------
-# Attack on the ciphertext autokey
-# ---------------------------------------------------------------------------
+# --- Attack on the ciphertext autokey ---
 
 
 def _ciphertext_tail(cipher_values: Sequence[int], size: int) -> list[int]:
@@ -590,9 +580,7 @@ def _solve_ciphertext_head(
     return best_plain, primer, best_score, budget_hit
 
 
-# ---------------------------------------------------------------------------
-# The solver
-# ---------------------------------------------------------------------------
+# --- The solver ---
 
 
 def solve(
