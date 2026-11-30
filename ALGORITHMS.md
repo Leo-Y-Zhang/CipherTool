@@ -2169,6 +2169,12 @@ digraph ciphers, which need pairs; a substitution of English keeps an English
 index of coincidence. Before this, a deep run's ordinary share never reached
 the square and 2016 7B came back `weak`.
 
+The Four-square stage gets the same treatment on its own shape test (even
+length, all 25 letters, a doubled pair, which Playfair never makes) with a
+fractionated index of coincidence: first, with a third of the budget. 2023
+10B, a chapter 10 B of 4,348 letters, was `strong` on an idle laptop with its
+ordinary ~16 s share and `weak` twice beside five other jobs.
+
 ## Playfair (`playfair.py`)
 
 **The cipher.** Playfair enciphers *pairs* of letters with a keyed 5x5 square

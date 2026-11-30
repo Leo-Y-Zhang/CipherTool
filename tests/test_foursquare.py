@@ -139,7 +139,10 @@ class TestFourSquareRecognition(unittest.TestCase):
         stage.options.update(restarts=1, iterations=10)
         text = foursquare.ALPHABET * 2 + "AA"
         ordered = order_stages(stages, analyse(text))
-        self.assertLess(ordered.index(stage), stages.index(stage))
+        # By name: a stage moved forward on its signature is a re-weighted
+        # copy, as the Playfair rule's is.
+        names = [s.name for s in ordered]
+        self.assertLess(names.index("Four-square"), stages.index(stage))
         result = auto_solve(text, effort="normal", stages=[stage])
         report = next(report for report in result.stages
                       if report.name == "Four-square")

@@ -621,6 +621,19 @@ def order_stages(stages: Sequence[Stage], stats: TextStatistics) -> list[Stage]:
                 boosted = replace(stage, weight=max(stage.weight, others * 1.25))
                 ordered = [boosted] + ordered[:index] + ordered[index + 1:]
                 break
+    # Even length, all 25 letters and a doubled pair (Playfair never makes
+    # one) is the Four-square's own shape test. 2023 10B, a chapter 10 B of
+    # 4,348 letters, needs more than the ~16 s an ordinary deep share gives
+    # it: it was `strong` on an idle laptop and twice `weak` beside five
+    # other jobs. With a fractionated index of coincidence it goes first.
+    elif (stats.ic < BIFID_PRIORITY_MAX_IC
+          and foursquare.recognises(stats.letters)):
+        for index, stage in enumerate(ordered):
+            if stage.name == "Four-square":
+                others = sum(s.weight for s in ordered) - stage.weight
+                boosted = replace(stage, weight=max(stage.weight, others / 2))
+                ordered = [boosted] + ordered[:index] + ordered[index + 1:]
+                break
     return ordered
 
 

@@ -57,6 +57,13 @@ Add entries here as you work. Suggested headings: `Added`, `Changed`,
   half the budget, and its best-screened period keeps restarting until it
   reads `strong` or the clock runs out. 2016 7B (period 4): `weak` at 4% ->
   `strong`, letter perfect (2 of 2 runs at 270 s).
+- **Four-square first on its own shape.** 2023 10B (a chapter 10 B, 4,348
+  letters) gets about 16 s of a deep run: `strong` on an idle laptop, twice
+  `weak` beside five other jobs. When `foursquare.recognises` holds (even
+  length, all 25 letters, a doubled pair, which Playfair never makes) and the
+  index of coincidence is fractionated, Four-square runs first with a third
+  of the budget. Under load (five parts at once) 2023 10B, 2025 9B, 2025 10B,
+  2023 9B and 2016 7B were all `strong` and letter perfect.
 - **A substitution under a periodic shift (`aligned.py`).** 2017 6B: at
   period 15 every column is the same affine alphabet (c = 7p + b) with its
   own shift, so Vigenere and the substitution climber both failed. The

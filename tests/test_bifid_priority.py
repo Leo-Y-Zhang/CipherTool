@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import unittest
 
-from cipher_tool import auto, bifid
+from cipher_tool import auto, bifid, foursquare
 from cipher_tool.normalize import letters_only, normalize
 from cipher_tool.scoring import corpus_files
 from cipher_tool.statistics import analyse
@@ -60,6 +60,34 @@ class TestBifidPriority(unittest.TestCase):
         text = prose.replace("J", "")[:5001]
         self.assertEqual(len(set(text)), 25)
         self.assertNotEqual(first(text), "Bifid (unknown square)")
+
+
+
+class TestFoursquarePriority(unittest.TestCase):
+    """2023 10B (a chapter 10 B) is a Four-square of 4,348 letters. Its share
+    of a deep run is about 16 s: enough on an idle laptop, and twice `weak`
+    in a regression run beside five other jobs. Its own shape test (even
+    length, all 25 letters, a doubled pair, which Playfair never makes) is
+    the signature, with a fractionated index of coincidence."""
+
+    def test_a_foursquare_goes_first(self) -> None:
+        prose = letters_only(corpus_files()[0].read_text(encoding="utf-8"))
+        text = foursquare.encrypt(prose[:4000], "EXAMPLE", "KEYWORD")
+        plan = auto.order_stages(auto.build_stages("deep", 5, 1),
+                                 analyse(normalize(text)))
+        self.assertEqual(plan[0].name, "Four-square")
+        others = sum(stage.weight for stage in plan[1:])
+        self.assertGreaterEqual(plan[0].weight, others / 2)
+
+    def test_a_playfair_shape_is_not_moved(self) -> None:
+        # Even, 25 letters, but no doubled pair: the Playfair rule's case.
+        self.assertNotEqual(first(self.playfair_like()), "Four-square")
+
+    def playfair_like(self) -> str:
+        prose = letters_only(corpus_files()[0].read_text(encoding="utf-8"))
+        text = foursquare.encrypt(prose[:4000], "EXAMPLE", "KEYWORD")
+        pairs = [text[i:i + 2] for i in range(0, len(text), 2)]
+        return "".join(p for p in pairs if p[0] != p[1])
 
 
 if __name__ == "__main__":
