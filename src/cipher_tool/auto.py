@@ -1014,7 +1014,6 @@ def auto_solve(
 
     started = time.monotonic()
     deadline = started + max_time if max_time is not None else None
-    total_weight = sum(stage.weight for stage in plan) or 1.0
     #: Each stage's report beside the candidate its headline describes, so the
     #: table can be brought back into step if a cap is applied afterwards.
     reported: list[tuple[StageReport, Candidate]] = []

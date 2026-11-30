@@ -63,7 +63,7 @@ import math
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Sequence
 
 from .reference import COMMON_WORDS, EXTENDED_WORDS, IMPLAUSIBLE_DIGRAPHS
 
@@ -618,10 +618,6 @@ class EnglishScorer:
                 merged.append(piece)
         return merged
 
-    def segmented(self, text: str) -> str:
-        """:meth:`segment` joined with spaces, for display."""
-        return " ".join(self.segment(text))
-
     def english_fraction(self, text: str, window: int = 200) -> float:
         """How much of *text* reads as English, measured window by window.
 
@@ -776,13 +772,3 @@ def annotate(diagnostics: dict, plaintext: str, scorer: EnglishScorer) -> dict:
     if words:
         diagnostics["words_seen"] = ", ".join(words)
     return diagnostics
-
-
-def rank_by_score(
-    items: Iterable[tuple[str, str]], scorer: EnglishScorer | None = None
-) -> list[tuple[float, str, str]]:
-    """Score ``(key, plaintext)`` pairs and return them best first."""
-    engine = scorer or default_scorer()
-    scored = [(engine.score(text), key, text) for key, text in items]
-    scored.sort(key=lambda row: row[0], reverse=True)
-    return scored

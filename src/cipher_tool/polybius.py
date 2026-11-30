@@ -436,11 +436,6 @@ class PolybiusSquare:
                 )
         return self._symbols[row * size + column]
 
-    def label_pair(self, letter: str) -> str:
-        """The two printed labels of *letter*, e.g. ``"43"`` or ``"GG"``."""
-        row, column = self.coordinates(letter)
-        return self._row_labels[row] + self._column_labels[column]
-
     # -- text --------------------------------------------------------------
 
     def prepare(self, text: str) -> str:

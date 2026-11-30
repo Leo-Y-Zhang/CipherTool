@@ -783,8 +783,6 @@ COLUMN_RULE_DOWN = "down"
 #: same square returns all 1,502 letters of the published plaintext.
 COLUMN_RULE_SIDEWAYS = "sideways"
 
-COLUMN_RULES = (COLUMN_RULE_DOWN, COLUMN_RULE_SIDEWAYS)
-
 #: How a reading made under the variant rule is named.
 VARIANT_METHOD = "Playfair (same-column rule reversed)"
 

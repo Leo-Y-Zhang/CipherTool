@@ -384,11 +384,6 @@ class KeywordRecovery:
     rotated_duplicate: bool
     alphabet: str
 
-    @property
-    def is_word(self) -> bool:
-        """True if some real word reduces to this keyword stem."""
-        return bool(self.lexicon_words)
-
     def key_string(self) -> str:
         """Copy-pasteable key description, matching :func:`solve` output."""
         word = self.lexicon_words[0] if self.lexicon_words else self.keyword

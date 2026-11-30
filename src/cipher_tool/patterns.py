@@ -122,10 +122,6 @@ class PatternIndex:
         found = self._by_signature.get(pattern_signature(cleaned), [])
         return found[:limit] if limit else list(found)
 
-    def signature_counts(self) -> dict[str, int]:
-        """How many words share each signature (diagnostics/reporting)."""
-        return {sig: len(words) for sig, words in self._by_signature.items()}
-
 
 # ---------------------------------------------------------------------------
 # Turning a pattern match into letter equations
