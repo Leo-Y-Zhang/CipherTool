@@ -24,7 +24,10 @@ The attack
 
 Any plain alphabet works, not only an affine one: this is the Quagmire I
 construction (keyed plain alphabet, straight cipher alphabet) as well. A plain
-Vigenere passes too, as the special case where the alphabet is in order.
+Vigenere would pass too, as the case where the alphabet is in order, and is
+refused on purpose: its aligned text is English under one Caesar shift, the
+Vigenere stage reads it exactly, and the substitution climb's near-miss
+(99.5% on 2017 6A, 99.8% on 2023 8A) outranked that exact reading.
 
 It refuses cheaply: a monoalphabetic text is turned away by its own index of
 coincidence, and a text with no period at or below :data:`MAX_PERIOD` whose
@@ -39,6 +42,7 @@ from dataclasses import dataclass
 from .candidates import Candidate, CandidateSet
 from .normalize import ALPHABET, NormalizedText, normalize
 from .scoring import EnglishScorer, annotate, default_scorer
+from .statistics import chi_squared_english
 
 METHOD = "Substitution under a periodic shift (columns aligned)"
 
@@ -56,6 +60,13 @@ MIN_COLUMN_IC = 0.058
 #: A whole text at or above this is already monoalphabetic, and other stages
 #: read it.
 MAX_TEXT_IC = 0.058
+
+#: Below this, the aligned text is English under a single Caesar shift: the
+#: plain alphabet was in order and this is a plain Vigenere. MEASURED with
+#: `chi_squared_english` at the best shift: 0.0 on 2017 6A and 2023 8A and
+#: 0.0-0.1 on English, against 1.0-3.1 for affine, keyword and reversed
+#: alphabets at 600 and 2,200 letters (2.4 on 2017 6B).
+CAESAR_CHI = 0.4
 
 #: Columns whose index of coincidence is within this of the best are treated
 #: as equally good, so the smallest such period wins over its multiples.
@@ -133,6 +144,11 @@ def detect(source: str | NormalizedText) -> Alignment | None:
         for i, c in enumerate(letters))
     aligned_ic = _ic(aligned)
     if aligned_ic < MIN_COLUMN_IC:
+        return None
+    best_shift = min(chi_squared_english(
+        "".join(ALPHABET[(ALPHABET.index(c) - s) % 26] for c in aligned))
+        for s in range(26))
+    if best_shift < CAESAR_CHI:
         return None
     return Alignment(period=period, column_ic=round(passing[period], 5),
                      shifts=tuple(shifts), aligned=aligned,

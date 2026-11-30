@@ -49,6 +49,13 @@ class TestDetect(unittest.TestCase):
     def test_english_is_refused(self) -> None:
         self.assertIsNone(aligned.detect(prose(2200)))
 
+    def test_a_plain_vigenere_is_left_to_its_own_stage(self) -> None:
+        # 2017 6A and 2023 8A: a period-4 Vigenere aligns too, and the
+        # substitution climb's 99.5% reading outranked the exact Vigenere one.
+        rng = random.Random(4)
+        shifts = [rng.randrange(26) for _ in range(4)]
+        self.assertIsNone(aligned.detect(encipher(prose(2200), A, shifts)))
+
     def test_noise_is_refused(self) -> None:
         rng = random.Random(4)
         self.assertIsNone(aligned.detect("".join(rng.choice(A) for _ in range(2200))))

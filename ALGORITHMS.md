@@ -1092,8 +1092,10 @@ the sum of the others. Subtracting the shifts leaves one monoalphabetic
 substitution, and the existing climber reads it.
 
 Any plain alphabet works, so this is also the Quagmire I construction (keyed
-plain alphabet, straight cipher alphabet); a plain Vigenere is the case where
-the alphabet is in order. It refuses a text that is already one alphabet, and
+plain alphabet, straight cipher alphabet). A plain Vigenere (the alphabet in
+order) is refused on purpose: its aligned text is English under one Caesar
+shift, the Vigenere stage reads it exactly, and the climb's near-miss (99.5%
+on 2017 6A) outranked that exact reading. It refuses a text that is already one alphabet, and
 one with no period up to 30 whose columns read as English, before any work.
 2017 8B is refused that way.
 
