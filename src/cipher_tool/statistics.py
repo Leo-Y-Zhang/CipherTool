@@ -1008,4 +1008,33 @@ def find_low_alphabet_block(
 
     if best is None or (best[1] - best[0]) < minimum:
         return None
-    return best
+    return _settle_edges(letters, *best)
+
+
+#: A letter belongs to the block's own alphabet when it is at least this
+#: share of the block. Stray prose letters caught inside an edge window fall
+#: far below it.
+BLOCK_ALPHABET_SHARE = 0.05
+
+
+def _settle_edges(letters: str, start: int, end: int) -> tuple[int, int]:
+    """Move window-aligned edges to where the block really starts and ends.
+
+    The windows are 100 letters, so the edges came back rounded: on 2017 5A
+    the cut was 900 to 2,400 while the frieze runs from about 880 to 2,450,
+    and the 49 letters of tiles left behind pulled the reading down to
+    `promising`. Step in past letters outside the block's alphabet, then out
+    while the neighbours are in it.
+    """
+    block = letters[start:end]
+    counts = Counter(block)
+    alphabet = {c for c, n in counts.items() if n >= BLOCK_ALPHABET_SHARE * len(block)}
+    while start < end and letters[start] not in alphabet:
+        start += 1
+    while end > start and letters[end - 1] not in alphabet:
+        end -= 1
+    while start > 0 and letters[start - 1] in alphabet:
+        start -= 1
+    while end < len(letters) and letters[end] in alphabet:
+        end += 1
+    return start, end

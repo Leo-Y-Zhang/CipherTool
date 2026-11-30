@@ -311,6 +311,20 @@ finding with two supports, not two findings. Two agreeing measurements are
 stronger evidence than either alone, but they are not two independent
 discoveries.
 
+### Stretches that are not prose (`find_low_alphabet_block`)
+
+A run of 100-letter windows with eight or fewer distinct letters is cut out
+before searching (2017 5A's 1,500-letter tile frieze uses two). The windows
+round the edges, so they are then moved: in past letters outside the block's
+own alphabet (letters holding at least 5% of it), then out while the
+neighbours are in it. On 2017 5A the rounded cut left 49 letters of tiles in
+the prose and the reading fell to `promising`.
+
+The block is still part of the message. When the key is a monoalphabetic
+substitution it reads the whole text, block included, into
+`diagnostics["full_plaintext"]`, which is what the release runner pastes; the
+plaintext and its score stay those of the prose the key was judged on.
+
 ## Pattern signatures (`patterns.py`)
 
 A pattern signature records the shape of repeated letters in a word and
@@ -864,6 +878,17 @@ tests assert the two agree; they match to about 1e-13.
   printed in five-letter groups whose spacing carries no information about the
   plaintext. `analyse_words` takes its words explicitly and raises rather than
   accepting a single string to split.
+
+### A Q is followed by a U (`settle_q`)
+
+J and Q are both rare, and in context the n-gram score preferred the wrong
+one of the two on three archive challenges: 2016 3A read QAMELIA and
+EARTHJUAKES, 2017 1A and 2A read QODIE for JODIE, all `strong` at 99.3 to
+99.8%. The word list cannot help with names. English can, so after every
+climb the plaintext Q is swapped with J, Z, X, K or V when the swap leaves
+fewer Qs without a U, no fewer QU pairs and no lower word coverage. The last
+two conditions keep a real IRAQ from being traded for a worse reading. The
+swap is recorded as `q_settled_with`.
 
 # Part 3: Polyalphabetic ciphers
 
@@ -1813,6 +1838,21 @@ catches. A cap this solver does not need would only weaken correct answers.
 - Two blocks of text is the minimum; below that the adjacency sums have
   nothing to work with and the solver returns nothing rather than guessing.
 
+### Blocks in reverse order (`auto.py`)
+
+2016 4B wrote its message backwards and then shuffled every block of 25 the
+same way. Reversing a whole message reverses the order of its blocks and the
+order inside each one, and the second is absorbed into the key: when the
+length is a multiple of the period, some key reads every block forwards. The
+solver found that key, so every block was right and the blocks ran from the
+end of the letter to its start. Fluent block by block, it came back `strong`.
+
+`_add_block_order_readings` reverses the block order of each block
+permutation reading (full blocks only, at least three) and adds it when it
+scores at least 0.02 per letter better. Only the joins between blocks change,
+so the signal is small but one-sided: +0.071 on 2016 4B at period 25, and
+-0.07 to -0.41 on correctly ordered archive decrypts at periods 5 to 24.
+
 ## Route and grid transposition (`transposition.py`)
 
 ### What it does
@@ -2088,6 +2128,22 @@ at all, because it would confidently discard the answer.
 that finds nothing is not evidence that there is nothing to find, and every
 candidate says as much. A keyword from the story, fed in through `--words`,
 beats this search every time.
+
+### Which period gets the time
+
+Every period is screened with a short climb, the best three are refined, and
+the best-screened one now keeps restarting while the stage has a clock and
+its reading is not yet `strong`; the others keep the fixed restart count, and
+so does a run with no clock. On 2016 7B (period 4, 1,639 letters) the screen
+picked period 4 every time, but four restarts sometimes ended on a square that
+read 80% of the letters.
+
+The pipeline also moves this stage to the front, with more than half the
+budget, when the text has exactly 25 letters, an ODD length and an index of
+coincidence below 0.056. The odd length rules out Playfair and the other
+digraph ciphers, which need pairs; a substitution of English keeps an English
+index of coincidence. Before this, a deep run's ordinary share never reached
+the square and 2016 7B came back `weak`.
 
 ## Playfair (`playfair.py`)
 

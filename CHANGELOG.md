@@ -32,9 +32,37 @@ Add entries here as you work. Suggested headings: `Added`, `Changed`,
   `seriated` refused it before looking at the split. Two alphabets are now
   accepted when they are disjoint and each keeps to its own half. 2024 7B:
   strong, letter perfect (it went to Playfair for 425 s before).
+- **A block permutation over a message written backwards.** 2016 4B reversed
+  its message, then shuffled every block of 25 the same way. Its length is a
+  multiple of 25, so a key exists that reads every block forwards, and the
+  solver found it: right blocks, last block first. It came back `strong`
+  (3.6% against the published decrypt). The block order is now tried
+  reversed and kept when it scores better; only the joins change, so the
+  margin is 0.02 per letter (+0.071 on 4B, -0.07 to -0.41 on correctly
+  ordered decrypts). 2016 4B: letter perfect.
+- **A Q is followed by a U.** J and Q are both rare and the score cannot tell
+  them apart; 2016 3A (QAMELIA, EARTHJUAKES), 2017 1A and 2A (QODIE) came back
+  `strong` at 99.3-99.8%. After each substitution climb, Q is swapped with
+  J, Z, X, K or V when that leaves fewer Qs without a U, no fewer QU pairs and
+  no lower word coverage. All three: letter perfect.
+- **The non-prose block: exact edges, and read in the answer.** The block
+  finder's 100-letter windows left 49 letters of 2017 5A's tile frieze in the
+  prose (`promising`), and the answer left the frieze out (63% against a
+  decrypt that includes it). Edges now move to where the block's own letters
+  stop, and a substitution key reads the whole message into
+  `diagnostics["full_plaintext"]`. 2017 5A: `strong`, letter perfect in full.
+- **Bifid first for an odd-length 25-letter text.** An odd length rules out
+  Playfair and the other digraph ciphers, so with a fractionated index of
+  coincidence the unknown-square Bifid search now runs first with more than
+  half the budget, and its best-screened period keeps restarting until it
+  reads `strong` or the clock runs out. 2016 7B (period 4): `weak` at 4% ->
+  `strong`, letter perfect (2 of 2 runs at 270 s).
 - Archive check, release runner settings (deep, 270 s), every archived
-  chapter 1-8 of 2023-2025 plus 2018 chapters 8-9: 44 of 48 letter perfect
-  before, and the four misses above were never labelled strong.
+  chapter 1-8 of 2016-2018 and 2023-2025 plus chapters 9-10 of 2018 and
+  2023-2025: the 2023-2025 rounds are all letter perfect; the misses above
+  were found on the rest. Still not solved and honestly `weak`: 2016 8B (a
+  0/1/2 stream with 744 distinct codes), 2017 6B (polyalphabetic, word
+  lengths kept) and 2017 8B (not yet diagnosed).
 
 ### Added
 
