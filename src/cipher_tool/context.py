@@ -1,27 +1,10 @@
 """Story and context notes supplied by the team.
 
-The National Cipher Challenge wraps its ciphertexts in a story. That story is
-evidence: it names people, places, dates and organisations, and those names
-are exactly the words most likely to appear in the plaintext or to have been
-used as a key. A human reading the story knows things no statistical attack
-can discover.
-
-This module gives the team somewhere to write that down, in a form the
-solvers can use as **optional** cribs and keyword guesses.
-
-What it does NOT do
--------------------
-* It does not go and find context. There is no search, no lookup, no network
-  access of any kind. Everything here was typed in by a person.
-* It does not assume any of it is correct. Context supplies *candidates* --
-  cribs to test and keywords to try. Every one is tested and scored like any
-  other guess, and a context entry that leads nowhere simply scores badly.
-
-Storage
--------
-Notes live in a JSON file beside the ciphertext: ``message.txt`` gets
-``message.txt.context.json``. Plain JSON so it can be read, edited by hand,
-diffed and committed alongside the ciphertext.
+The story around a challenge names people, places and dates that are likely
+cribs and keywords. Notes are typed in by a person (no search, no network)
+and stored as plain JSON beside the ciphertext (``message.txt.context.json``).
+Every entry is only a candidate: it is tested and scored like any other
+guess. Method: ALGORITHMS.md, "Suggested cribs and team context".
 """
 
 from __future__ import annotations
