@@ -1,10 +1,12 @@
-"""A Polybius square whose two coordinates are written as two BLOCKS.
+"""A Polybius square whose two coordinates are written as separate BLOCKS.
 
 Every row coordinate first, then every column coordinate (2024 8B, 3,025
-digits; 2024 7B in two alphabets). The split point is found without a key
-by scoring the pairing: the right split gives cells with an English-like
-index of coincidence; then the cells are solved as a substitution. Method
-and measurements: ALGORITHMS.md, "Polybius with split coordinates".
+digits; 2024 7B in two alphabets), or the same done in STRIPS of a few
+letters at a time, block after block (2026 8B: strips of five, 2,414
+digits). The split point or strip length is found without a key by scoring
+the pairing: the right one gives cells with an English-like index of
+coincidence; then the cells are solved as a substitution. Method and
+measurements: ALGORITHMS.md, "Polybius with split coordinates".
 """
 
 from __future__ import annotations
@@ -65,6 +67,12 @@ MINIMUM_CELLS = 18
 _CELL_LETTERS = "ABCDEFGHIKLMNOPQRSTUVWXYZ"
 
 METHOD = "Polybius with the two coordinates written as separate blocks"
+METHOD_STRIPS = "Polybius with the coordinates written in strips"
+
+#: Strip lengths tried, in letters. Each strip is the rows of that many
+#: letters, then their columns. A strip as long as the message is the
+#: whole-message split, which :func:`detect` tries first with its own slack.
+STRIP_PERIODS = range(2, 41)
 
 
 @dataclass(frozen=True)
@@ -88,6 +96,8 @@ class Seriation:
     cells: tuple[str, ...]
     index_of_coincidence: float
     control: float
+    #: Strip length in letters, or None when the whole message is one split.
+    period: int | None = None
 
     @property
     def gap(self) -> float:
@@ -115,8 +125,20 @@ def pair_at(stream: str, split: int) -> list[str]:
     return [stream[i] + stream[split + i] for i in range(count)]
 
 
+def unstrip(stream: str, period: int) -> list[str]:
+    """Cells from strips of *period* letters: in each block of ``2 * period``
+    symbols, symbol *k* pairs with symbol *k + half*. The last block is
+    usually short and is split at its own middle."""
+    cells: list[str] = []
+    for start in range(0, len(stream), 2 * period):
+        block = stream[start:start + 2 * period]
+        half = len(block) // 2
+        cells.extend(block[k] + block[k + half] for k in range(half))
+    return cells
+
+
 def encipher(plaintext: str, square: str, *, rows: str = "12345",
-             columns: str = "12345") -> str:
+             columns: str = "12345", period: int | None = None) -> str:
     """Encipher with a 5x5 square, first coordinates then second coordinates.
 
     Written out so the family can be exercised on more than the one real
@@ -124,27 +146,29 @@ def encipher(plaintext: str, square: str, *, rows: str = "12345",
     measured against nothing.
 
     *rows* and *columns* are the labels each coordinate is written in. 2024
-    7B wrote the rows as ``a``-``e`` and the columns as ``1``-``5``.
+    7B wrote the rows as ``a``-``e`` and the columns as ``1``-``5``. With a
+    *period*, the same is done strip by strip, *period* letters at a time.
     """
     size = 5
-    firsts, seconds = [], []
-    for character in plaintext.upper():
-        if character not in square:
-            continue
-        row, column = divmod(square.index(character), size)
-        firsts.append(rows[row])
-        seconds.append(columns[column])
-    return "".join(firsts) + "".join(seconds)
+    letters = [c for c in plaintext.upper() if c in square]
+    step = period or max(len(letters), 1)
+    out = []
+    for start in range(0, len(letters), step):
+        strip = letters[start:start + step]
+        out.extend(rows[square.index(c) // size] for c in strip)
+        out.extend(columns[square.index(c) % size] for c in strip)
+    return "".join(out)
 
 
 def decipher(ciphertext: str, square: str, *, rows: str = "12345",
-             columns: str = "12345") -> str:
+             columns: str = "12345", period: int | None = None) -> str:
     """Invert :func:`encipher`. Written out rather than inferred."""
     size = 5
     stream = "".join(ciphertext.split())
-    split = len(stream) // 2
+    cells = (unstrip(stream, period) if period
+             else pair_at(stream, len(stream) // 2))
     out = []
-    for cell in pair_at(stream, split):
+    for cell in cells:
         row, column = rows.index(cell[0]), columns.index(cell[1])
         out.append(square[row * size + column])
     return "".join(out)
@@ -184,20 +208,44 @@ def detect(stream: str) -> Seriation | None:
         if best is None or found.index_of_coincidence > best.index_of_coincidence:
             best = found
 
+    if _accepted(best):
+        return best
+    if len(set(stream)) > MAX_SYMBOLS:
+        return None  # two alphabets are a whole-message split form only
+    # Strips: thirty-nine more candidates. Noise over ~1,000 cells sits near
+    # 0.041 with a spread of about 0.001, so the best of 39 wrong strip
+    # lengths stays far below MINIMUM_IC; the shuffle control still applies.
+    strips: Seriation | None = None
+    for period in STRIP_PERIODS:
+        if 2 * period >= len(stream):
+            break
+        cells = unstrip(stream, period)
+        found = Seriation(
+            split=2 * period,
+            cells=tuple(cells),
+            index_of_coincidence=index_of_coincidence(cells),
+            control=index_of_coincidence(unstrip(shuffled, period)),
+            period=period,
+        )
+        if strips is None or found.index_of_coincidence > strips.index_of_coincidence:
+            strips = found
+    return strips if _accepted(strips) else None
+
+
+def _accepted(best: Seriation | None) -> bool:
+    """The bars every finding must clear, whole-message or strips."""
     if best is None:
-        return None
+        return False
     if best.index_of_coincidence < MINIMUM_IC or best.gap < MINIMUM_GAP:
-        return None
+        return False
     if len(set(best.cells)) < MINIMUM_CELLS:
         # A high index of coincidence is also what a COLLAPSE looks like. See
         # MINIMUM_CELLS: this exact case was produced by a control and scored
         # higher than any real finding here.
-        return None
-    if len(set(best.cells)) > len(_CELL_LETTERS):
-        # More cells than there are letters to name them with: a 6x6 square
-        # carrying digits can do that, a letters-only plaintext cannot.
-        return None
-    return best
+        return False
+    # More cells than there are letters to name them with: a 6x6 square
+    # carrying digits can do that, a letters-only plaintext cannot.
+    return len(set(best.cells)) <= len(_CELL_LETTERS)
 
 
 def _labels_fit(stream: str) -> bool:
@@ -258,6 +306,7 @@ def solve(source, *, scorer=None, top: int = 5, seed: int | None = None,
         diagnostics = dict(candidate.diagnostics)
         diagnostics.update({
             "split": seriation.split,
+            "strip_period": seriation.period,
             "cell_index_of_coincidence": round(
                 seriation.index_of_coincidence, 5),
             "cell_control": round(seriation.control, 5),
@@ -265,10 +314,13 @@ def solve(source, *, scorer=None, top: int = 5, seed: int | None = None,
             "cells_seen": len(cells),
         })
         annotate(diagnostics, candidate.plaintext, engine)
+        where = (f"coordinates written in strips of {seriation.period} "
+                 f"(rows of {seriation.period} letters, then their columns)"
+                 if seriation.period else
+                 f"second coordinates start at symbol {seriation.split}")
         found.add(Candidate(
-            method=METHOD,
-            key=(f"second coordinates start at symbol {seriation.split}; "
-                 f"square={_render(square, seriation.cells)}"),
+            method=METHOD_STRIPS if seriation.period else METHOD,
+            key=f"{where}; square={_render(square, seriation.cells)}",
             score=candidate.score,
             plaintext=candidate.plaintext,
             diagnostics=diagnostics,
