@@ -133,5 +133,76 @@ class TestSolve(unittest.TestCase):
                          [])
 
 
+def _strip_text() -> str:
+    """Real prose that never repeats. PLAIN above is one paragraph four times,
+    and a repeat lines up with itself at the middle of the message, which the
+    whole-message split then reads as a (false) pairing."""
+    from cipher_tool.normalize import letters_only
+    from cipher_tool.scoring import corpus_files
+    text = letters_only(corpus_files()[2].read_text(encoding="utf-8"))
+    return text.upper().replace("J", "I")[:1400]
+
+
+STRIP_TEXT = _strip_text()
+
+
+def encrypt_strips(period: int, text: str = STRIP_TEXT) -> str:
+    return seriated.encipher(text, SQUARE, period=period)
+
+
+class TestStrips(unittest.TestCase):
+    """Coordinates written in STRIPS: the rows of a few letters, then their
+    columns, block after block (2026 8B: strips of five, 2,414 digits). The
+    whole-message split above is the special case of one strip."""
+
+    def test_strips_round_trip(self) -> None:
+        kept = STRIP_TEXT
+        for period in (2, 5, 7):
+            self.assertEqual(
+                seriated.decipher(encrypt_strips(period), SQUARE,
+                                  period=period), kept)
+
+    def test_each_block_is_rows_then_columns(self) -> None:
+        block = encrypt_strips(5)[:10]
+        rows = "".join(str(SQUARE.index(c) // 5 + 1) for c in STRIP_TEXT[:5])
+        columns = "".join(str(SQUARE.index(c) % 5 + 1) for c in STRIP_TEXT[:5])
+        self.assertEqual(block, rows + columns)
+
+    def test_it_finds_the_strip_length(self) -> None:
+        for period in (3, 5, 7, 12):
+            found = seriated.detect(encrypt_strips(period))
+            self.assertIsNotNone(found, period)
+            self.assertEqual(found.period, period)
+            self.assertGreaterEqual(found.gap, seriated.MINIMUM_GAP)
+
+    def test_a_short_last_strip_is_read_too(self) -> None:
+        """The message rarely fills its last strip: 2026 8B ended on two letters."""
+        text = STRIP_TEXT[:1207]
+        cipher = encrypt_strips(5, text)
+        self.assertEqual(len(cipher), 2414)
+        self.assertEqual(seriated.decipher(cipher, SQUARE, period=5), text)
+
+    def test_a_shuffle_of_strips_is_refused(self) -> None:
+        symbols = list(encrypt_strips(5))
+        random.Random(2).shuffle(symbols)
+        self.assertIsNone(seriated.detect("".join(symbols)))
+
+    def test_it_reads_a_strip_message(self) -> None:
+        best = seriated.solve(encrypt_strips(5), seed=1).best()
+        self.assertIsNotNone(best)
+        self.assertEqual(best.method, seriated.METHOD_STRIPS)
+        self.assertTrue(best.plaintext.startswith(STRIP_TEXT[:40]))
+        self.assertEqual(best.confidence(), "strong")
+        self.assertIn("strips of 5", best.key)
+
+    def test_auto_solve_reads_a_strip_message(self) -> None:
+        """End to end: the release-day pipeline hands digits to this module."""
+        from cipher_tool.auto import auto_solve
+        best = auto_solve(encrypt_strips(5, STRIP_TEXT[:1207]), seed=1).candidates.best()
+        self.assertIsNotNone(best)
+        self.assertEqual(best.confidence(), "strong")
+        self.assertTrue(best.plaintext.startswith(STRIP_TEXT[:40]))
+
+
 if __name__ == "__main__":
     unittest.main()

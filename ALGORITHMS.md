@@ -2892,6 +2892,30 @@ control).
 this stage was never asked. It is now asked whenever the square is not
 `strong`.
 
+### Strips: the same split, a few letters at a time
+
+2026 8B did the split in STRIPS: the rows of five letters, then their
+columns, then the next five letters (2,414 digits; the last strip holds two
+letters and is split at its own middle). Neither existing reading fits it:
+pairing neighbouring digits mixes the rows of one letter with the columns of
+another, and splitting the whole message at its middle pairs unrelated
+digits. The signature is the same as for the whole-message split, only
+local: in each block of ten digits, digit *k* pairs with digit *k + 5* at an
+index of coincidence of about 0.062 (English over 25 cells), while every
+other pairing in the block sits near 0.042.
+
+`detect` tries the whole-message split first. If that fails, it tries strip
+lengths of 2 to 40 letters, unstrips each, and keeps the best, which must
+clear the same bars: cell index of coincidence of at least 0.055, a margin
+of 0.012 over the same construction on a shuffle of the same symbols, and at
+least 18 distinct cells. Multiples of the true length do not alias: a strip
+of ten read as two strips of five pairs rows with rows.
+
+One trap was found by the tests. A test message that repeats one paragraph
+four times lines up with itself at the middle, so the whole-message split
+reads a strip message as a false pairing. The strip tests therefore use prose
+that never repeats.
+
 ## Stacked ciphers: a polyalphabetic under a transposition (`stacked.py`)
 
 ### The problem

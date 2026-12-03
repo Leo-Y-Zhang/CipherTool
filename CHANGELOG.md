@@ -12,6 +12,18 @@ nothing to publish to.
 Add entries here as you work. Suggested headings: `Added`, `Changed`,
 `Fixed`, `Removed`.
 
+### Added
+
+- **Polybius coordinates written in strips.** 2026 8B wrote each block of
+  five letters as their five row digits, then their five column digits
+  (2,414 digits, last strip two letters). The digit-only route tried the
+  interleaved square and the whole-message split, came back `weak`, and the
+  runner marked it NOT SURE. `seriated.detect` now also tries strip lengths
+  of 2 to 40 letters after the whole-message split, under the same bars
+  (cell index of coincidence, shuffle control, cell count). On 2026 8B the
+  pipeline is now `strong` in 5 s with the square keyed PRISM. 7 new tests;
+  4 of 4 mutations of the new code caught.
+
 ### Changed
 
 - **The Bifid square climb steps about 2.6 times faster.** Decrypting was
