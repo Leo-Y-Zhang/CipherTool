@@ -94,7 +94,7 @@ class ContextNotes:
             ):
                 raise ValueError(
                     f"{target}: field {name!r} should be a list of strings, "
-                    f'such as ["Admiral Harrow"], but it holds {value!r}.'
+                    f'such as ["Admiral Tarrow"], but it holds {value!r}.'
                 )
         return cls(**{
             name: list(raw.get(name, [])) for name in known
@@ -190,7 +190,7 @@ class ContextNotes:
             lines.append("")
             lines.append("Add some with, for example:")
             lines.append('  cipher_tool context message.txt '
-                         '--add people="Admiral Harrow"')
+                         '--add people="Admiral Tarrow"')
             lines.append('  cipher_tool context message.txt '
                          '--add fragments="MEET ME AT THE HARBOUR"')
             lines.append("")
@@ -245,8 +245,8 @@ class ContextNotes:
 def parse_assignment(text: str) -> tuple[str, str]:
     """Split a ``field=value`` command-line assignment.
 
-    >>> parse_assignment('people=Admiral Harrow')
-    ('people', 'Admiral Harrow')
+    >>> parse_assignment('people=Admiral Tarrow')
+    ('people', 'Admiral Tarrow')
     """
     if "=" not in text:
         known = ", ".join(name for name, _ in FIELDS)

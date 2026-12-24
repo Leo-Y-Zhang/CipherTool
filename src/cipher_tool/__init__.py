@@ -1,6 +1,6 @@
 """cipher_tool -- an offline classical cryptanalysis toolkit.
 
-Written from scratch for a school team entering the National Cipher
+Written from scratch for a team entering the National Cipher
 Challenge. Every cipher and every attack in this package is implemented here
 in plain Python; no third-party cryptography, cryptanalysis or numerical
 package is used, and the toolkit never touches the network.
