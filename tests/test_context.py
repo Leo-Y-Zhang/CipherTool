@@ -23,8 +23,8 @@ from cipher_tool.normalize import letters_only
 class TestEditing(unittest.TestCase):
     def test_add_and_read_back(self) -> None:
         notes = ContextNotes()
-        notes.add("people", "Admiral Harrow")
-        self.assertEqual(notes.people, ["Admiral Harrow"])
+        notes.add("people", "Admiral Tarrow")
+        self.assertEqual(notes.people, ["Admiral Tarrow"])
 
     def test_duplicates_are_ignored(self) -> None:
         notes = ContextNotes()
@@ -74,12 +74,12 @@ class TestPersistence(unittest.TestCase):
 
     def test_round_trip(self) -> None:
         notes = ContextNotes()
-        notes.add("people", "Admiral Harrow")
+        notes.add("people", "Admiral Tarrow")
         notes.add("fragments", "MEET ME AT THE HARBOUR")
         notes.save(self.cipher_path)
 
         reloaded = ContextNotes.load(self.cipher_path)
-        self.assertEqual(reloaded.people, ["Admiral Harrow"])
+        self.assertEqual(reloaded.people, ["Admiral Tarrow"])
         self.assertEqual(reloaded.fragments, ["MEET ME AT THE HARBOUR"])
 
     def test_missing_file_is_not_an_error(self) -> None:
@@ -103,11 +103,11 @@ class TestPersistence(unittest.TestCase):
         self.assertIn("peple", str(context.exception))
 
     def test_a_field_typed_as_one_string_is_refused_not_shredded(self) -> None:
-        # The obvious hand edit. list("Admiral Harrow") is fourteen
+        # The obvious hand edit. list("Admiral Tarrow") is fourteen
         # one-letter entries, which is what a load used to return -- and
         # what the next save wrote back over the team's notes.
         ContextNotes.path_for(self.cipher_path).write_text(
-            json.dumps({"people": "Admiral Harrow"}), encoding="utf-8"
+            json.dumps({"people": "Admiral Tarrow"}), encoding="utf-8"
         )
         with self.assertRaises(ValueError) as context:
             ContextNotes.load(self.cipher_path)
@@ -135,7 +135,7 @@ class TestPersistence(unittest.TestCase):
 class TestDerivedMaterial(unittest.TestCase):
     def setUp(self) -> None:
         self.notes = ContextNotes()
-        self.notes.add("people", "Admiral Harrow")
+        self.notes.add("people", "Admiral Tarrow")
         self.notes.add("places", "Portsmouth")
         self.notes.add("fragments", "MEET ME AT THE HARBOUR")
         self.notes.add("keywords", "tempest")
@@ -189,7 +189,7 @@ class TestRendering(unittest.TestCase):
 
     def test_populated_notes_never_claim_correctness(self) -> None:
         notes = ContextNotes()
-        notes.add("people", "Admiral Harrow")
+        notes.add("people", "Admiral Tarrow")
         rendered = notes.render("message.txt")
         self.assertIn("candidates", rendered.lower())
         self.assertIn("none of this is assumed to be correct",
@@ -204,12 +204,12 @@ class TestParseAssignment(unittest.TestCase):
         )
 
     def test_strips_whitespace(self) -> None:
-        self.assertEqual(parse_assignment(" people = Harrow "),
-                         ("people", "Harrow"))
+        self.assertEqual(parse_assignment(" people = Tarrow "),
+                         ("people", "Tarrow"))
 
     def test_missing_equals_is_reported_with_the_field_list(self) -> None:
         with self.assertRaises(ValueError) as context:
-            parse_assignment("people Harrow")
+            parse_assignment("people Tarrow")
         self.assertIn("field=value", str(context.exception))
         self.assertIn("people", str(context.exception))
 

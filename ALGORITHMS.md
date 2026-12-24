@@ -3445,6 +3445,8 @@ Reading down the runs gives each letter's code. The codes are relabelled as
 letters, most frequent first, the word breaks are kept, and the
 substitution solver does the rest. The key printed is the code book.
 
+# Part 7: Cribs
+
 ## What a crib test does and does not claim (`cribs.py`)
 
 A crib is a guessed piece of plaintext -- the phrase you think ends the
@@ -3791,7 +3793,7 @@ Two derived lists feed the solvers:
   someone in the story.
 
 Both split multi-word entries as well as keeping them whole, so
-`"Admiral Harrow"` yields `ADMIRALHARROW`, `ADMIRAL` and `HARROW` -- the
+`"Admiral Tarrow"` yields `ADMIRALTARROW`, `ADMIRAL` and `TARROW` -- the
 plaintext might carry the surname without the rank. Note that `notes` feeds
 neither list; it is a scratchpad for humans.
 

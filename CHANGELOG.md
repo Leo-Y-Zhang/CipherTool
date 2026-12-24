@@ -368,7 +368,7 @@ Add entries here as you work. Suggested headings: `Added`, `Changed`,
 
 - **A context file edited by hand could be shredded on load.** Each field is
   a list of strings, and a field written as one string -- `"people": "Admiral
-  Harrow"` -- was passed through `list()`, which made fourteen one-letter
+  Tarrow"` -- was passed through `list()`, which made fourteen one-letter
   entries; the next `context --add` saved them back over the notes. A bare
   number such as a year loaded and then crashed the first time cribs were
   derived from it. Both are now refused on load with the field named.

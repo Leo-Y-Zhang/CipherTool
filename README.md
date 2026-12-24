@@ -6,7 +6,7 @@
 [![licence](https://img.shields.io/badge/licence-proprietary%20source--available-lightgrey)](LICENSE)
 
 An offline classical cryptanalysis toolkit in pure Python, written from scratch
-for a school team entering the National Cipher Challenge.
+for a team entering the National Cipher Challenge.
 
 We wrote every cipher and attack here. The toolkit has no
 runtime dependencies, uses no third-party cryptanalysis code and never touches
@@ -269,7 +269,7 @@ This is the order we actually use when a round opens.
 **1. Save the ciphertext and write down the story.**
 
 ```bash
-cipher_tool context message.txt --add people="Admiral Harrow"
+cipher_tool context message.txt --add people="Admiral Tarrow"
 cipher_tool context message.txt --add places="Portsmouth"
 cipher_tool context message.txt --add phrases="MEET AT MIDNIGHT"
 ```
@@ -307,7 +307,7 @@ cipher_tool transposition message.txt --full
 **5. Bring in what you know.**
 
 ```bash
-cipher_tool crib message.txt "HARROW"
+cipher_tool crib message.txt "TARROW"
 cipher_tool substitution message.txt --map Q=E --map X=T --restarts 60
 ```
 

@@ -2,7 +2,7 @@
 
 An offline, dependency-free classical cryptanalysis toolkit — Caesar through
 Hill, ADFGVX, Playfair, Vigenère and more — written from scratch in pure
-Python for a school team's National Cipher Challenge entries. Every cipher
+Python for a team's National Cipher Challenge entries. Every cipher
 and attack is original code with no third-party cryptanalysis library, no
 runtime dependencies, and no network access (see `RULES_COMPLIANCE.md`); the
 project puts heavy emphasis on honestly-labelled confidence (no "solved"

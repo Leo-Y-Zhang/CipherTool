@@ -335,13 +335,13 @@ class TestContextCommand(unittest.TestCase):
 
     def test_add_then_show(self) -> None:
         code, output = run("context", str(self.path),
-                           "--add", "people=Admiral Harrow")
+                           "--add", "people=Admiral Tarrow")
         self.assertEqual(code, 0)
         self.assertIn("Saved to", output)
 
         _, output = run("context", str(self.path))
-        self.assertIn("Admiral Harrow", output)
-        self.assertIn(letters_only("Admiral Harrow"), output)
+        self.assertIn("Admiral Tarrow", output)
+        self.assertIn(letters_only("Admiral Tarrow"), output)
 
     def test_clear(self) -> None:
         run("context", str(self.path), "--add", "places=Portsmouth")
