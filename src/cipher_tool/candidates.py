@@ -108,9 +108,10 @@ _DEGENERATE_DISTINCT_FROM = 200
 # something fluent: sixty Es came back `strong` as TMENTMENT... under a
 # four-letter Vigenere key. `scoring.chance_log10` bounds how many readings
 # this good the same search would find in random letters; above one in a
-# hundred the reading is a lead, not an answer. The measurements before and
-# after are in ALGORITHMS.md, "Evidence against the number of keys".
-_CHANCE_LIMIT = -2.0
+# thousand the reading is a lead, not an answer. The limit is that low because
+# a run makes some forty searches and each is one more look. The measurements
+# before and after are in ALGORITHMS.md, "Evidence against the number of keys".
+_CHANCE_LIMIT = -3.0
 
 CONFIDENCE_ORDER = ("strong", "promising", "weak", "unlikely")
 

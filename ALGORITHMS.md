@@ -521,7 +521,7 @@ Markov's inequality one key reaches evidence *x* in noise at most once in *x*
 tries, and by the union bound a search of *K* keys finds at most *K* / *x*
 such readings on average: every key counts as one look. `scoring.chance_log10`
 is the log10 of *K* / *x*. Every solver states its *K* as `key_space_log10`,
-and a reading above -2 (one in a hundred) is held at `promising`. The check
+and a reading above -3 (one in a thousand) is held at `promising`. The check
 can lower a label, never raise one, and the reading stays in the list with the
 reason printed as `chance`.
 
@@ -532,14 +532,17 @@ Two things decide what counts as noise:
   order, and only what the order adds counts. For every other cipher it is 26
   equally likely letters.
 - **Repetition is not news.** Sixty Es under a four-letter key must read as one
-  four-letter word fifteen times. A run of four letters that returns therefore
-  counts only when it speaks against the text. That keeps the average factor of
-  the next letter at 1 or less, so the bound holds at every length.
+  four-letter word fifteen times. Each different run of four letters therefore
+  counts once, however often it returns. A returning run then has the factor 1
+  instead of its own, which lifts the average by one in 26 at most each time:
+  the bound is exact until a run returns and close while few do. Counting
+  returning runs when they speak against the text would keep it exact, but
+  then a real message sent four times lost its label, so that was taken back.
 
 The bound is for one search on such noise. A `--fast` run makes about forty
-(each key length is one), and a ciphertext is not noise: the wrong family can
-still see the pattern the right one left. So whole runs were measured, with
-`--fast` where nothing else is said, and seed 1.
+(each key length is one), so for the whole run it is one in 25. And a ciphertext
+is not noise: the wrong family can still see the pattern the right one left. So
+whole runs were measured, with `--fast` where nothing else is said, and seed 1.
 
 False alarms, any reading `strong` for a text that no search in the run can
 solve:
@@ -553,13 +556,14 @@ solve:
 | shuffled English, 40 to 400 long | 52 | 1 | 0 |
 | double transposition, 17-letter Vigenere key, Playfair, 60 and 200 long | 66 | 0 | 0 |
 | random and shuffled, 7 to 20 long, `normal` effort | 80 | 40 | 0 |
+| random digits, marks and the letters ADFG(V)X, 40 to 240 long | 80 | 5 | 0 |
 | patterns such as sixty Es, `ABAB...` and the alphabet three times | 10 | 6 | 0 |
 
-None in 818 leaves room for a true rate of at most 0.4% (95% confidence). The
-bound is a loose one: 2 of the 490 random texts gave any reading past the limit,
-where forty searches at one in a hundred each would allow far more.
-
 "Before" is the same candidates, labelled and ranked without the count of keys.
+None in 898 leaves room for a true rate of 0.3% over such a mix (95%
+confidence). The bound is a loose one: 1 of the 490 texts of random letters gave
+any reading past the limit, whatever its label, where one in 25 would be 20.
+
 True messages, cut from well-known prose that is not in the corpus. "Right"
 means the first reading is the message, letter for letter; "wrong" that another
 reading came first and was `strong`:
@@ -567,7 +571,7 @@ reading came first and was `strong`:
 | Cipher and letters | runs | right, before | after | right and `strong`, before | after | wrong and `strong`, before | after |
 |---|---|---|---|---|---|---|---|
 | Caesar, 10 to 200 | 75 | 47 | 71 | 42 | 43 | 1 | 0 |
-| affine, 15 to 40 | 36 | 24 | 35 | 22 | 22 | 1 | 0 |
+| affine, 15 to 40 | 36 | 24 | 35 | 22 | 21 | 1 | 0 |
 | substitution, 90 to 200 | 24 | 6 | 6 | 5 | 5 | 2 | 2 |
 | Vigenere, key of 3, 15 to 40 | 36 | 12 | 23 | 11 | 12 | 2 | 0 |
 | Vigenere, key of 5, 25 to 200 | 44 | 26 | 29 | 24 | 24 | 0 | 0 |
@@ -575,9 +579,9 @@ reading came first and was `strong`:
 | columnar, 5 columns, 15 to 40 | 36 | 20 | 29 | 18 | 19 | 5 | 0 |
 | columnar, 7 columns, 40 to 200 | 28 | 23 | 25 | 22 | 21 | 3 | 2 |
 | blocks of 5, 25 and 40 | 24 | 20 | 23 | 17 | 17 | 0 | 0 |
-| all | 319 | 183 | 246 | 165 | 167 | 14 | 4 |
+| all | 319 | 183 | 246 | 165 | 166 | 14 | 4 |
 
-Three of the 172 texts that had the true reading as `strong` somewhere in the
+Four of the 172 texts that had the true reading as `strong` somewhere in the
 list have it as `promising` now: that is the price.
 
 **The same count orders the ranking.** Each score pays log10(*K*) before two

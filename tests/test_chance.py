@@ -85,16 +85,17 @@ class TestTheMeasure(unittest.TestCase):
                 10 ** value for value in table[context * 26:context * 26 + 26]
             ), 1 + 1e-9)
 
-    def test_no_next_letter_raises_the_evidence_on_average(self) -> None:
-        # What makes it a bound at every length: however a text goes on in
-        # noise, the average factor on its evidence is at most 1. Leaving a
-        # repeat out altogether broke that, because a repeat that counts
-        # AGAINST the text was forgiven with the ones that count for it.
+    def test_what_a_returning_run_costs_the_bound(self) -> None:
+        # However a text goes on in noise, the average factor on its evidence
+        # is at most 1: that is what makes it a bound at every length. A run
+        # that comes back has the factor 1 instead of its own, which can add
+        # the chance of the letters that followed these three before, and no
+        # more: one in 26 for a letter of the alphabet at random.
         scorer = default_scorer()
         for rearranged in (False, True):
             noise = ([10 ** value for value in scorer._log1] if rearranged
                      else [1 / 26] * 26)
-            for start in ("QQQQQQ", "THETHETHE", "TMENTMENT", "XQZJXQZJX"):
+            for start in ("MEETMEBYTHE", "QQQQQQ", "THETHETHE", "XQZJXQZJX"):
                 with self.subTest(start=start, rearranged=rearranged):
                     before = chance_log10(scorer, start, 0.0,
                                           rearranged=rearranged)
@@ -103,7 +104,18 @@ class TestTheMeasure(unittest.TestCase):
                             scorer, start + letter, 0.0,
                             rearranged=rearranged))
                         for letter, chance in zip(ALPHABET, noise))
-                    self.assertLessEqual(average, 1 + 1e-9)
+                    returning = {start[i + 3] for i in range(len(start) - 3)
+                                 if start[i:i + 3] == start[-3:]}
+                    self.assertLessEqual(average, 1 + 1e-9 + sum(
+                        noise[ord(letter) - 65] for letter in returning))
+
+    def test_a_message_sent_four_times_is_still_a_message(self) -> None:
+        # Its rare runs come back with its common ones. Held against it every
+        # time, they outweighed the evidence for a true reading.
+        once, often = (chance_log10(default_scorer(), MESSAGE * times, 0.0)
+                       for times in (1, 4))
+        self.assertAlmostEqual(once, often, delta=5)
+        self.assertLess(often, -20)
 
     def test_a_rearrangement_is_judged_against_its_own_letters(self) -> None:
         # Eight letters in 8! orders make several fluent words. The letters
@@ -146,8 +158,8 @@ class TestTheMeasure(unittest.TestCase):
         gibberish = labelled("XQZJKVWPXQZJKVWPLKJHQWZX", 0.0)
         self.assertEqual(gibberish.confidence(), "unlikely")
 
-    def test_the_limit_is_one_in_a_hundred(self) -> None:
-        for chance, label in ((-1.99, "promising"), (-2.01, "strong")):
+    def test_the_limit_is_one_in_a_thousand(self) -> None:
+        for chance, label in ((-2.99, "promising"), (-3.01, "strong")):
             reading = labelled(MESSAGE, 0.0)
             reading.diagnostics["chance_log10"] = chance
             self.assertEqual(reading.confidence(), label, chance)

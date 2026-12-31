@@ -18,9 +18,9 @@ Add entries here as you work. Suggested headings: `Added`, `Changed`,
   came back `strong` as TMENTMENT... under a four-letter Vigenere key, and so
   did 73 of 300 random texts of 5 to 9 letters. Every solver now states how many
   keys it had, and a reading that so many keys could find in random letters is
-  held at `promising`. Of 818 texts that say nothing, 181 had a `strong`
+  held at `promising`. Of 898 texts that say nothing, 186 had a `strong`
   reading before and none has now; of 319 true messages 172 had theirs before
-  and 169 have it now. The report prints the figure as `chance`.
+  and 168 have it now. The report prints the figure as `chance`.
 - **Polybius coordinates written in strips.** 2026 8B wrote each block of
   five letters as their five row digits, then their five column digits
   (2,414 digits, last strip two letters). The digit-only route tried the
