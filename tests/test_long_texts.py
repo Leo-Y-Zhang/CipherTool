@@ -13,8 +13,8 @@ import time
 import unittest
 from unittest import mock
 
-from cipher_tool import (autokey_blocks, beaufort, caesar, permutation,
-                         polybius, seriated, statistics, vigenere)
+from cipher_tool import (autokey_blocks, beaufort, caesar, nihilist,
+                         permutation, polybius, seriated, statistics, vigenere)
 from cipher_tool.auto import auto_solve
 from cipher_tool.candidates import Candidate, CandidateSet, render_candidate
 from cipher_tool.scoring import annotate, default_scorer, load_corpus_text
@@ -160,6 +160,20 @@ class TestAMessageOfDigitsKeepsItsLimitToo(unittest.TestCase):
         self.assertTrue(all(t is not None and 0 < t <= 5 for t in limited), limited)
         self.assertLess(limited[1], limited[0])
         self.assertEqual(given, [None, None])
+
+    def test_a_stream_of_numbers_is_given_it_as_well(self) -> None:
+        given = []
+
+        def nothing(numbers, **options):
+            given.append(options.get("time_budget"))
+            return CandidateSet()
+
+        with mock.patch.object(nihilist, "solve", nothing):
+            auto_solve("37 84 65 48 77 56 46 95 " * 20, max_time=5.0)
+            auto_solve("37 84 65 48 77 56 46 95 " * 20)
+        self.assertEqual(len(given), 2)
+        self.assertTrue(given[0] is not None and 0 < given[0] <= 5, given)
+        self.assertIsNone(given[1])
 
     def test_a_square_is_still_read_with_a_limit(self) -> None:
         square = "PLAYFIREXMBCDGHKNOQSTUVWZ"
