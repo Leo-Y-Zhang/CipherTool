@@ -20,9 +20,9 @@ from cipher_tool import cli
 CIPHERTEXT = "WKHUH LVQRW KLQJV RIDWD OWRFK DUDFW HUDVK DOIIL QLVKH GWDVN"
 
 #: Clear the screen, set the window title, a bare carriage return, a one-byte
-#: C1 introducer, and a right-to-left override.
+#: C1 introducer, a right-to-left override and mark, and a line separator.
 HOSTILE = ("WKHUH\x1b[2J LVQRW\x1b]0;SOLVED\x07 KLQJV\rRIDWD OWRFK\x9b1A "
-           "\u202eDUDFW HUDVK DOIIL QLVKH GWDVN")
+           "\u202eDUDFW\u200f HUDVK\u2028 DOIIL QLVKH GWDVN")
 
 
 def run(*argv: str, typed: tuple[str, ...] = ()) -> tuple[int, str, str]:
@@ -53,7 +53,7 @@ class InAFolder(unittest.TestCase):
 class TestControlCodesStayOffTheTerminal(InAFolder):
     def assert_clean(self, text: str) -> None:
         bad = sorted({character for character in text
-                      if character in "\x1b\x07\r\x9b\u202e"})
+                      if character in "\x1b\x07\r\x9b\u202e\u200f\u2028"})
         self.assertEqual(bad, [], ascii(text[:400]))
 
     def test_every_command_that_shows_the_original_layout(self) -> None:
@@ -98,6 +98,34 @@ class TestControlCodesStayOffTheTerminal(InAFolder):
         self.assertIn("No such file", err)
         self.assert_clean(out + err)
 
+    def test_a_file_name_the_parser_complains_about(self) -> None:
+        # `show *.txt` in a folder somebody else filled: the second name is
+        # quoted back by argparse, which prints it by itself.
+        for line in (("show", "a.txt", "b\x1b[2J\u202e.txt"),
+                     ("sh\x1b[2J",)):
+            with self.subTest(line=line):
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), \
+                        self.assertRaises(SystemExit):
+                    cli.main(list(line))
+                self.assertIn(r"\x1b[2J", err.getvalue())
+                self.assert_clean(err.getvalue())
+
+    def test_a_character_the_screen_cannot_show_is_spelled_out(self) -> None:
+        # Redirected on Windows, standard output takes 256 characters only:
+        # one Cyrillic letter in the file and `show` printed nothing but an
+        # error. A name that is not valid text (Linux) failed on every screen.
+        for encoding, text, shown in (
+                ("cp1252", "\u041f\u0440 WKHUH", rb"\u041f\u0440 WKHUH"),
+                ("utf-8", "\udcff WKHUH", rb"\udcff WKHUH")):
+            with self.subTest(encoding=encoding):
+                screen = io.TextIOWrapper(io.BytesIO(), encoding=encoding)
+                with contextlib.redirect_stdout(screen):
+                    code = cli.main(["show", "--text", text])
+                    screen.flush()
+                self.assertEqual(code, 0)
+                self.assertIn(shown, screen.buffer.getvalue())
+
     def test_there_is_one_way_to_print(self) -> None:
         # Every line goes through `say`, so a new command cannot forget.
         tree = ast.parse(Path(cli.__file__).read_text(encoding="utf-8"))
@@ -134,6 +162,15 @@ class TestTheOutputIsNeverTheInput(InAFolder):
         except OSError as error:  # pragma: no cover - depends on the disk
             self.skipTest(f"no hard links here: {error}")
         self.assert_refused("show", str(self.message), "--output", str(link))
+
+    def test_a_symbolic_link_to_the_file_is_refused(self) -> None:
+        link = self.folder / "symbolic.txt"
+        try:
+            link.symlink_to(self.message)
+        except OSError as error:  # Windows without developer mode
+            self.skipTest(f"no symbolic links here: {error}")
+        self.assert_refused("show", str(self.message), "--output", str(link))
+        self.assert_refused("show", str(link), "--output", str(self.message))
 
     def test_another_letter_case_is_refused_where_it_is_the_same_file(
             self) -> None:

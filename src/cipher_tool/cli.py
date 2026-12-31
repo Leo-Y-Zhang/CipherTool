@@ -26,11 +26,11 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 import time
-import unicodedata
 from pathlib import Path
-from typing import Any, Callable, Sequence, TextIO
+from typing import Any, Callable, NoReturn, Sequence, TextIO
 
 from . import (
     DISCLAIMER,
@@ -142,6 +142,14 @@ def read_file(target: str) -> tuple[str, str]:
         raise InputError(f"Could not read {target}: {error}") from error
 
 
+#: What a file must not send to a terminal: control codes except line breaks
+#: and tabs, line and paragraph separators, the marks that turn the direction
+#: of the text around it, and halves of characters, which cannot be printed.
+_NOT_PRINTABLE = re.compile(
+    r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e"
+    r"\u2066-\u2069\ud800-\udfff]")
+
+
 def printable(text: str) -> str:
     """*text* with every terminal control code spelled out instead of sent.
 
@@ -149,22 +157,30 @@ def printable(text: str) -> str:
     clear the screen, retitle the window or draw a line that looks like ours,
     and the original layout is printed back in several reports. They are shown
     (``\\x1b``) and not dropped, because a file that carries them is worth
-    knowing about. Line breaks and tabs are layout and stay. The characters
-    that reverse the direction of text go the same way.
+    knowing about.
     """
-    return "".join(
-        ascii(character)[1:-1]
-        if (character not in "\n\t"
-            and unicodedata.category(character) == "Cc")
-        or character in "\u202a\u202b\u202c\u202d\u202e"
-                        "\u2066\u2067\u2068\u2069"
-        else character
-        for character in text)
+    return _NOT_PRINTABLE.sub(lambda found: ascii(found[0])[1:-1], text)
 
 
 def say(text: str = "", *, file: TextIO | None = None) -> None:
-    """The one place this program prints from: see :func:`printable`."""
-    print(printable(text), file=file)
+    """The one place this program prints from: see :func:`printable`.
+
+    A character the stream has no code for is spelled out too. Standard output
+    redirected on Windows knows 256 characters, and one more used to end the
+    command with an error instead of a report.
+    """
+    stream = file or sys.stdout
+    encoding = getattr(stream, "encoding", None) or "utf-8"
+    print(printable(text).encode(encoding, "backslashreplace")
+          .decode(encoding), file=stream)
+
+
+class _Parser(argparse.ArgumentParser):
+    """The standard parser, which quotes a mistyped argument as it is."""
+
+    def error(self, message: str) -> NoReturn:
+        """Report *message* like every other error, without control codes."""
+        super().error(printable(message))
 
 
 def refuse_to_overwrite_the_input(args: argparse.Namespace,
@@ -2482,7 +2498,7 @@ def _split_arguments(text: str) -> list[str]:
 
 def build_parser() -> argparse.ArgumentParser:
     """Construct the full command line parser."""
-    parser = argparse.ArgumentParser(
+    parser = _Parser(
         prog=PROGRAM,
         description=(
             "Offline classical cryptanalysis toolkit, written from scratch. "
