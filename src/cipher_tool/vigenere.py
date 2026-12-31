@@ -31,6 +31,7 @@ from .normalize import (
 from .reference import ENGLISH_IC, ENGLISH_LETTER_FREQUENCY, RANDOM_IC
 from .scoring import EnglishScorer, annotate, default_scorer
 from .statistics import (
+    SAMPLE_LETTERS,
     Repeat,
     find_repeats,
     ic_by_period,
@@ -706,7 +707,7 @@ def estimate_key_lengths(
     if max_key_length < 1:
         raise ValueError("max_key_length must be at least 1")
 
-    letters = _letters_of(source)
+    letters = _letters_of(source)[:SAMPLE_LETTERS]
     if not letters:
         return []
 
@@ -972,6 +973,9 @@ def refine_key(
             for trial_letter in range(ALPHABET_SIZE):
                 if trial_letter == current:
                     continue
+                if deadline is not None and time.monotonic() >= deadline:
+                    stopped_early = True
+                    break
                 key_values[position] = trial_letter
                 trial_score = score_of(key_values)
                 if trial_score > local_best:

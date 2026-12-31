@@ -325,6 +325,7 @@ def _polish(
     arrangement: tuple[int, ...],
     engine: EnglishScorer,
     score_arrangement,
+    deadline: float | None = None,
 ) -> tuple[tuple[int, ...], int, str, int]:
     """Choose the block start, then settle segment moves and swaps.
 
@@ -332,6 +333,9 @@ def _polish(
     the plaintext block boundary; rotating the inverse read order moves the
     ciphertext offsets. Every rotation is decrypted and scored in full.
     Strict improvements and a fixed traversal make ties deterministic.
+
+    Past *deadline* the best arrangement so far is returned: one pass over the
+    moves of a 25-letter block is thousands of scores.
     """
     size = len(arrangement)
     order = _order_from_arrangement(arrangement)
@@ -356,6 +360,8 @@ def _polish(
         # Three cuts exchange adjacent segments, expressing every possible
         # lift-and-reinsert without trying the same move in both directions.
         for first in range(size - 1):
+            if deadline is not None and time.monotonic() >= deadline:
+                return _order_from_arrangement(proposal), rotation, basis, moves
             for middle in range(first + 1, size):
                 for last in range(middle + 1, size + 1):
                     trial = (settled[:first] + settled[middle:last]
@@ -464,8 +470,10 @@ def solve(
             stripes, side, wrap, exhaustive=exhaustive, keep=refine,
             restarts=restarts, rng=rng,
         ):
+            if results and deadline is not None and time.monotonic() >= deadline:
+                break
             order, rotation, basis, moves = _polish(
-                letters, arrangement, engine, score_arrangement)
+                letters, arrangement, engine, score_arrangement, deadline)
             if order == tuple(range(size)):
                 continue
             plaintext = decrypt(letters, order)
@@ -497,6 +505,9 @@ def solve(
                     display=group_text(plaintext),
                 )
             )
+
+    if deadline is not None and time.monotonic() >= deadline:
+        budget_hit = True
 
     summary = ",".join(str(size) for size in tried) if tried else "none"
     for candidate in results.ranked():

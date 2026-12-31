@@ -27,8 +27,9 @@ from __future__ import annotations
 import argparse
 import sys
 import time
+import unicodedata
 from pathlib import Path
-from typing import Any, Callable, Sequence
+from typing import Any, Callable, Sequence, TextIO
 
 from . import (
     DISCLAIMER,
@@ -106,6 +107,7 @@ def read_source(args: argparse.Namespace) -> tuple[str, str | None]:
     if target == "-":
         return strip_bom(sys.stdin.read()), None
 
+    refuse_to_overwrite_the_input(args, target)
     return read_file(target)
 
 
@@ -139,28 +141,74 @@ def read_file(target: str) -> tuple[str, str]:
         raise InputError(f"Could not read {target}: {error}") from error
 
 
+def printable(text: str) -> str:
+    """*text* with every terminal control code spelled out instead of sent.
+
+    A ciphertext file is something you downloaded. Escape codes in it could
+    clear the screen, retitle the window or draw a line that looks like ours,
+    and the original layout is printed back in several reports. They are shown
+    (``\\x1b``) and not dropped, because a file that carries them is worth
+    knowing about. Line breaks and tabs are layout and stay. The characters
+    that reverse the direction of text go the same way.
+    """
+    return "".join(
+        ascii(character)[1:-1]
+        if (character not in "\n\t"
+            and unicodedata.category(character) == "Cc")
+        or character in "\u202a\u202b\u202c\u202d\u202e"
+                        "\u2066\u2067\u2068\u2069"
+        else character
+        for character in text)
+
+
+def say(text: str = "", *, file: TextIO | None = None) -> None:
+    """The one place this program prints from: see :func:`printable`."""
+    print(printable(text), file=file)
+
+
+def refuse_to_overwrite_the_input(args: argparse.Namespace,
+                                  source: str | None) -> None:
+    """Stop before any work if ``--output`` names the ciphertext file.
+
+    The same file by any name: a relative path, another spelling on a disk
+    that ignores case, or a second link to it.
+    """
+    output = getattr(args, "output", None)
+    if not output or not source:
+        return
+    try:
+        same = Path(output).samefile(source)
+    except OSError:
+        return  # the output does not exist yet, so there is nothing to lose
+    if same:
+        raise InputError(
+            f"--output {output} is the ciphertext file itself, and writing "
+            "there would overwrite it. Give another name."
+        )
+
+
 def emit(text: str, args: argparse.Namespace) -> None:
     """Print to the terminal, or write to ``--output`` if one was given."""
     output = getattr(args, "output", None)
     if output:
         try:
-            Path(output).write_text(text + "\n", encoding="utf-8")
+            Path(output).write_text(printable(text) + "\n", encoding="utf-8")
         except OSError as error:
             # A missing folder or a read-only disk is something the user can
             # fix, so it is reported like an unreadable input file rather
             # than as a traceback from inside pathlib.
             raise InputError(f"Could not write {output}: {error}") from error
-        print(f"Written to {output}")
+        say(f"Written to {output}")
     else:
-        print(text)
+        say(text)
 
 
 def finish(args: argparse.Namespace) -> None:
     """Print the standing disclaimer unless the user asked for quiet."""
     if not getattr(args, "quiet", False):
-        print()
-        print("-" * 72)
-        print(DISCLAIMER)
+        say()
+        say("-" * 72)
+        say(DISCLAIMER)
 
 
 def show_candidates(
@@ -1118,7 +1166,7 @@ def command_context(args: argparse.Namespace) -> int:
 
     if changed:
         target = notes.save(path)
-        print(f"Saved to {target}")
+        say(f"Saved to {target}")
     emit(notes.render(path), args)
     finish(args)
     return 0
@@ -1269,7 +1317,7 @@ def read_pasted_ciphertext(
     arriving on the lines behind it.
     """
     if prompt:
-        print(prompt)
+        say(prompt)
     lines: list[str] = []
     if first_line is not None and first_line.strip():
         lines.append(first_line)
@@ -1968,10 +2016,10 @@ def run_paste_session(args: argparse.Namespace) -> int:
     which attack they want. This is for the first thirty seconds: paste the
     message, see the answer, and only then decide whether to dig in.
     """
-    print()
-    print("=" * 72)
-    print(f"  {PROGRAM} {__version__}  --  paste a message, get the plaintext")
-    print("=" * 72)
+    say()
+    say("=" * 72)
+    say(f"  {PROGRAM} {__version__}  --  paste a message, get the plaintext")
+    say("=" * 72)
     next_message: tuple[str | None] | int = (None,)
     while isinstance(next_message, tuple):
         next_message = _paste_message(args, next_message[0])
@@ -2005,14 +2053,14 @@ def _paste_message(
     # letters-only filter and read as though it described the input: on a
     # message of 891 letters and 360 digits it said "Read 891 letters".
     if pasted_anything:
-        print(f"\n  Read {normalized.describe_input()}. Working...")
+        say(f"\n  Read {normalized.describe_input()}. Working...")
 
     structure = None
     if len(normalized.symbols) >= paired.MINIMUM_SYMBOLS:
         structure = paired.recognise(normalized.symbols)
 
     if not pasted_anything:
-        print("\n  No letters were pasted, so there is nothing to work on.")
+        say("\n  No letters were pasted, so there is nothing to work on.")
         return 0
 
     # One surviving letter used to be enough to send a symbol stream down the
@@ -2066,11 +2114,11 @@ def _paste_message(
     def show_answer() -> None:
         if material and result.candidates.best() is None:
             if normalized.is_empty:
-                print(_render_letterless(text))
+                say(_render_letterless(text))
             else:
-                print(_render_symbol_refusal(normalized, structure))
+                say(_render_symbol_refusal(normalized, structure))
         else:
-            print(_render_answer(
+            say(_render_answer(
                 result, exhausted=effort == EFFORT_LADDER[-1],
                 elapsed=time.monotonic() - started,
             ))
@@ -2078,13 +2126,13 @@ def _paste_message(
         if (best is not None and best.plaintext
                 and not result.candidates.looks_unencrypted()):
             if getattr(args, "no_copy", False):
-                print("  Not copied to clipboard (--no-copy).")
+                say("  Not copied to clipboard (--no-copy).")
             elif copy_to_clipboard("".join(best.plaintext.splitlines())):
-                print("  Copied the exact decrypted letters to the clipboard.")
+                say("  Copied the exact decrypted letters to the clipboard.")
             else:
-                print("  Not copied to clipboard (tool unavailable or failed).")
+                say("  Not copied to clipboard (tool unavailable or failed).")
         else:
-            print("  Not copied to clipboard (no decrypted answer).")
+            say("  Not copied to clipboard (no decrypted answer).")
 
     effort = EFFORT_LADDER[0]
     result = search(effort)
@@ -2106,33 +2154,33 @@ def _paste_message(
             and _should_search_harder(_best_confidence(result))
             and time.monotonic() < deadline):
         effort = EFFORT_LADDER[EFFORT_LADDER.index(effort) + 1]
-        print(f"\n  That did not score as clear English. Searching harder "
-              f"({effort}) on its own -- this takes longer.")
+        say(f"\n  That did not score as clear English. Searching harder "
+            f"({effort}) on its own -- this takes longer.")
         previous = result
         result = search(effort)
         result.candidates.extend(previous.candidates.ranked())
 
     if time.monotonic() >= deadline:
-        print("\n  Overall time limit reached; showing the best result so far.")
+        say("\n  Overall time limit reached; showing the best result so far.")
     show_answer()
 
     # Further searching runs only when the user asks for it. Re-solving on
     # every keypress made copying the answer cost as long as finding it.
     while True:
-        print()
-        print("-" * 72)
+        say()
+        say("-" * 72)
         # Operator, 2026-08-22: "idk what half of the options even do so just
         # make sure that it can work for anything". Eight choices on the screen
         # that has just handed back an answer is a menu asking the reader to
         # know the toolkit. Three are enough: take the answer, ask another
         # question, leave. Everything else still exists as a typed word for
         # anyone who wants it -- nothing was removed, only stopped shouting.
-        print("  Paste the next message (or press Enter on a blank line to quit)")
-        print("  [c] copy the answer    [n] new message    [q] quit")
+        say("  Paste the next message (or press Enter on a blank line to quit)")
+        say("  [c] copy the answer    [n] new message    [q] quit")
         try:
             typed = input("  > ")
         except (EOFError, KeyboardInterrupt):
-            print()
+            say()
             return 0
         # The raw line is kept because a ciphertext can arrive at this prompt,
         # and lower-casing it would destroy the message.
@@ -2143,39 +2191,39 @@ def _paste_message(
         if choice in {"c", "copy"}:
             block = render_submission(result)
             if not block:
-                print("\n  There is no answer to copy.")
+                say("\n  There is no answer to copy.")
                 continue
             # Printed bare, between rules, so a select-and-copy takes the
             # plaintext and nothing else.
-            print()
-            print("v" * 72)
-            print(block)
-            print("^" * 72)
-            print("  Select between the rules and copy. Read it before you "
-                  "submit it.")
+            say()
+            say("v" * 72)
+            say(block)
+            say("^" * 72)
+            say("  Select between the rules and copy. Read it before you "
+                "submit it.")
             continue
         if choice in {"f", "file", "save"}:
             block = render_submission(result)
             if not block:
-                print("\n  There is no answer to save.")
+                say("\n  There is no answer to save.")
                 continue
             target = Path("plaintext.txt")
             try:
                 target.write_text(block + "\n", encoding="utf-8")
             except OSError as error:
-                print(f"\n  Could not write {target}: {error}")
+                say(f"\n  Could not write {target}: {error}")
                 continue
-            print(f"\n  Saved to {target.resolve()}")
+            say(f"\n  Saved to {target.resolve()}")
             continue
         if choice in {"a", "all"}:
-            print(render_candidates(result.candidates.ranked(), top=10,
-                                    full_text=True, title="Every candidate"))
+            say(render_candidates(result.candidates.ranked(), top=10,
+                                  full_text=True, title="Every candidate"))
             continue
         if choice in {"w", "why", "stats"}:
-            print(render_report(result.stats))
+            say(render_report(result.stats))
             continue
         if choice in {"l", "letters"} and material:
-            print(_render_letters_only_reading(normalized, args))
+            say(_render_letters_only_reading(normalized, args))
             continue
         if choice in {"s", "shell"}:
             args.text = text
@@ -2192,8 +2240,8 @@ def _paste_message(
         # is, and go on reading the rest of the paste.
         if (_looks_like_a_pasted_message(typed)
                 and choice not in {"harder", "deeper", "more"}):
-            print("\n  That looks like a new ciphertext, not a menu choice. "
-                  "Solving it instead.")
+            say("\n  That looks like a new ciphertext, not a menu choice. "
+                "Solving it instead.")
             return (typed,)
 
         if not choice:
@@ -2202,9 +2250,9 @@ def _paste_message(
         # Anything else typed is a mistake, and saying so beats obeying a
         # command nobody gave.
         if choice not in {"harder", "deeper", "more"}:
-            print(f"\n  '{typed.strip()}' is not one of the options above.")
-            print("  [c] to copy the answer, [n] for another message, "
-                  "[q] to quit.")
+            say(f"\n  '{typed.strip()}' is not one of the options above.")
+            say("  [c] to copy the answer, [n] for another message, "
+                "[q] to quit.")
             # The menu was cut to three on purpose, but the rest did not go
             # away -- they stopped shouting. Naming them HERE keeps the
             # ordinary screen clean while leaving them findable at the exact
@@ -2215,22 +2263,22 @@ def _paste_message(
             extra = "stats, all, why, shell, harder, save"
             if material:
                 extra += ", letters"
-            print(f"  Also, typed in full: {extra}.")
+            say(f"  Also, typed in full: {extra}.")
             continue
 
         if time.monotonic() >= deadline:
-            print("\n  Overall time limit reached. Paste a new message to start again.")
+            say("\n  Overall time limit reached. Paste a new message to start again.")
             continue
         if effort == "fast":
             effort = "normal"
         elif effort == "normal":
             effort = "deep"
         else:
-            print("\n  Already searched as hard as this tool goes. A crib "
-                  "from the story is worth more than more search: try "
-                  "[s] and then  crib THE")
+            say("\n  Already searched as hard as this tool goes. A crib "
+                "from the story is worth more than more search: try "
+                "[s] and then  crib THE")
             continue
-        print(f"\n  Searching harder ({effort})... this takes longer.")
+        say(f"\n  Searching harder ({effort})... this takes longer.")
         previous = result
         result = search(effort)
         result.candidates.extend(previous.candidates.ranked())
@@ -2244,16 +2292,16 @@ def _paste_message(
 
 def run_shell(args: argparse.Namespace) -> int:
     """A small REPL for working one ciphertext over several commands."""
-    print(f"{PROGRAM} {__version__} interactive shell. Type 'help' or 'quit'.")
+    say(f"{PROGRAM} {__version__} interactive shell. Type 'help' or 'quit'.")
     state: dict[str, Any] = {"text": None, "path": None, "top": args.top}
 
     if getattr(args, "input", None):
         try:
             state["text"], state["path"] = read_source(args)
-            print(f"Loaded {state['path']} "
-                  f"({normalize(state['text']).length} letters).")
+            say(f"Loaded {state['path']} "
+                f"({normalize(state['text']).length} letters).")
         except InputError as error:
-            print(f"error: {error}")
+            say(f"error: {error}")
 
     parser = build_parser()
 
@@ -2261,7 +2309,7 @@ def run_shell(args: argparse.Namespace) -> int:
         try:
             line = input("cipher> ").strip()
         except (EOFError, KeyboardInterrupt):
-            print()
+            say()
             break
         if not line:
             continue
@@ -2274,11 +2322,11 @@ def run_shell(args: argparse.Namespace) -> int:
             if not _run_shell_line(line, state, parser):
                 break
         except InputError as error:
-            print(f"error: {error}")
+            say(f"error: {error}")
         except Exception as error:  # keep the shell alive
-            print(f"error: {_error_message(error)}")
+            say(f"error: {_error_message(error)}")
 
-    print("Bye.")
+    say("Bye.")
     return 0
 
 
@@ -2296,24 +2344,24 @@ def _run_shell_line(line: str, state: dict[str, Any],
     if word in {"quit", "exit", "q"}:
         return False
     if word in {"help", "?"}:
-        print(SHELL_HELP.format(top=state["top"]))
+        say(SHELL_HELP.format(top=state["top"]))
         return True
     if word == "load":
         text, path = read_file(_shell_load_target(rest))
         state["text"], state["path"] = text, path
-        print(f"Loaded {path} ({normalize(text).length} letters).")
+        say(f"Loaded {path} ({normalize(text).length} letters).")
         return True
     if word == "text":
         state["text"] = strip_bom(rest)
         state["path"] = None
-        print(f"Loaded {normalize(state['text']).length} letters.")
+        say(f"Loaded {normalize(state['text']).length} letters.")
         return True
     if word == "top":
         try:
             state["top"] = positive_count(rest.strip())
         except argparse.ArgumentTypeError as error:
             raise InputError(f"top: {error} (e.g. 'top 10')") from error
-        print(f"Showing up to {state['top']} candidates.")
+        say(f"Showing up to {state['top']} candidates.")
         return True
 
     # An unknown word is an unknown word whether or not a ciphertext is
@@ -2321,11 +2369,11 @@ def _run_shell_line(line: str, state: dict[str, Any],
     # "nothing loaded" for a typo sends the user off to load a file that
     # would not have helped.
     if word not in parser.command_names:
-        print(f"error: unknown command {word!r}. Type 'help' for the list.")
+        say(f"error: unknown command {word!r}. Type 'help' for the list.")
         return True
 
     if state["text"] is None:
-        print("error: nothing loaded. Use 'load <file>' or 'text <...>'.")
+        say("error: nothing loaded. Use 'load <file>' or 'text <...>'.")
         return True
 
     # Re-use the real parser so the shell and the command line behave
@@ -2337,9 +2385,10 @@ def _run_shell_line(line: str, state: dict[str, Any],
         parsed = parser.parse_args(tokens)
     except SystemExit:
         # argparse has already printed what was wrong with the line.
-        print("error: could not read that command. Type 'help'.")
+        say("error: could not read that command. Type 'help'.")
         return True
 
+    refuse_to_overwrite_the_input(parsed, state["path"])
     if _point_at_loaded_text(parsed, state):
         parsed.handler(parsed)
     return True
@@ -2383,9 +2432,9 @@ def _point_at_loaded_text(parsed: argparse.Namespace,
     if operand is not None:
         destination = SHELL_OPERANDS.get(parsed.command)
         if destination is None:
-            print(f"error: '{operand}' is not an argument of "
-                  f"'{parsed.command}'. The shell already has a ciphertext "
-                  "loaded -- use 'load <file>' to change it.")
+            say(f"error: '{operand}' is not an argument of "
+                f"'{parsed.command}'. The shell already has a ciphertext "
+                "loaded -- use 'load <file>' to change it.")
             return False
         setattr(parsed, destination,
                 [operand] + list(getattr(parsed, destination)))
@@ -2785,7 +2834,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         return args.handler(args) or 0
     except InputError as error:
-        print(f"error: {error}", file=sys.stderr)
+        say(f"error: {error}", file=sys.stderr)
         return 2
     except ValueError as error:
         # The solvers check their own settings and say what is wrong in a
@@ -2795,10 +2844,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         # a one-line error in `beaufort`, a traceback in `vigenere`, and a
         # one-line error again in the shell. Caught once, here, it reads the
         # same from every command.
-        print(f"error: {_error_message(error)}", file=sys.stderr)
+        say(f"error: {_error_message(error)}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
-        print("\ninterrupted", file=sys.stderr)
+        say("\ninterrupted", file=sys.stderr)
         return 130
 
 

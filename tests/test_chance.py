@@ -13,9 +13,9 @@ import math
 import random
 import unittest
 
-from cipher_tool import caesar, columnar, vigenere
+from cipher_tool import affine, caesar, columnar, hill, vigenere
 from cipher_tool.auto import auto_solve
-from cipher_tool.candidates import Candidate, render_candidate
+from cipher_tool.candidates import Candidate, CandidateSet, render_candidate
 from cipher_tool.scoring import (
     annotate,
     default_scorer,
@@ -123,7 +123,67 @@ class TestTrueAnswersKeepTheirLabel(unittest.TestCase):
                            MESSAGE)
 
 
+class TestKeysAreChargedForInTheRanking(unittest.TestCase):
+    """A bigger search must earn its place over a smaller one.
+
+    A substitution climb can swap two rare letters of a Caesar message and
+    score a hair better than the message itself, so BLACK came first as BLACJ,
+    labelled `strong`, above the true reading.
+    """
+
+    def test_a_near_miss_from_a_bigger_search_ranks_below(self) -> None:
+        true = Candidate("Caesar shift", "shift=3", -80.78, MESSAGE,
+                         {"key_space_log10": math.log10(26),
+                          "word_coverage": 0.9})
+        near = Candidate("Substitution", "key=...", -80.69,
+                         MESSAGE.replace("K", "J").replace("U", "V"),
+                         {"key_space_log10": log10_assignments(22),
+                          "word_coverage": 0.9})
+        found = CandidateSet([near, true])
+        self.assertIs(found.best(), true)
+        self.assertGreater(found.score_gap(), 0.10)
+
+    def test_a_much_better_reading_still_wins_with_more_keys(self) -> None:
+        wrong = Candidate("Caesar shift", "shift=9", -250.0, "Q" + MESSAGE[1:],
+                          {"key_space_log10": math.log10(26)})
+        right = Candidate("Substitution", "key=...", -80.0, MESSAGE,
+                          {"key_space_log10": log10_assignments(22)})
+        self.assertIs(CandidateSet([wrong, right]).best(), right)
+
+    def test_a_caesar_message_is_read_letter_for_letter(self) -> None:
+        text = (MESSAGE + "THECAPTAINHASALREADYBEGUNTOASKQUESTIONSANDIFEAR"
+                "THATOURPLANWILLBEDISCOVEREDBEFORETHESHIPCANLEAVETHEHARBOUR"
+                "ONTHURSDAY")
+        for message in (text[:200], text[5:205]):
+            with self.subTest(start=message[:8]):
+                self.assertEqual(len(message), 200)
+                best = auto_solve(caesar.encrypt(message, 3), effort="fast",
+                                  seed=1).candidates.best()
+                self.assertEqual(best.plaintext, message)
+                self.assertEqual(best.method, "Caesar shift")
+
+
 class TestEverySearchSaysHowManyKeysItHad(unittest.TestCase):
+    def test_the_counts_are_right_for_every_candidate(self) -> None:
+        # For every candidate, not only the last: a count taken from a list
+        # that is still growing gave the first keys tried a smaller charge.
+        cases = {
+            "Caesar": (caesar.solve(MESSAGE), 26),
+            "affine": (affine.solve(MESSAGE), 12 * 26),
+            "Vigenere": (vigenere.solve(MESSAGE, key_length=5,
+                                        brute_force_up_to=0), 26 ** 5),
+            "columnar": (columnar.solve(MESSAGE, key_length=6),
+                         math.factorial(6)),
+            "Hill": (hill.solve(MESSAGE, size=2, sample_blocks=20), 157_248),
+        }
+        for name, (found, keys) in cases.items():
+            with self.subTest(cipher=name):
+                self.assertGreater(len(found), 0)
+                for candidate in found:
+                    self.assertAlmostEqual(
+                        candidate.diagnostics["key_space_log10"],
+                        math.log10(keys), msg=candidate.key)
+
     def test_every_candidate_of_the_pipeline_carries_a_key_space(self) -> None:
         # A new solver that forgets this has no guard against its own freedom.
         silent = set()

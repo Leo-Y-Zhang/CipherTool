@@ -274,6 +274,14 @@ class TextStatistics:
     hypotheses: list[Hypothesis] = field(default_factory=list)
 
 
+#: Repeats, their distances and the key-length measurements are taken from this
+#: many letters at most. Counting them costs far more than any other part of a
+#: very long text, and they have settled long before: 20,000 letters give every
+#: column of a 20-letter key a thousand. Challenge ciphertexts run to a few
+#: thousand letters, so none of them is cut.
+SAMPLE_LETTERS = 20_000
+
+
 def analyse(
     source: NormalizedText | str,
     *,
@@ -291,8 +299,9 @@ def analyse(
     frequencies = letter_frequencies(letters)
     missing = tuple(letter for letter in ALPHABET if counts[letter] == 0)
 
+    sample = letters[:SAMPLE_LETTERS]
     repeats = {
-        size: find_repeats(letters, size)
+        size: find_repeats(sample, size)
         for size in range(2, maximum_repeat_length + 1)
     }
 
@@ -325,8 +334,8 @@ def analyse(
         ic_normalised=normalised_ic(letters),
         chi_squared=chi_squared_english(letters),
         repeats=repeats,
-        kasiski_votes=kasiski_factor_votes(letters),
-        ic_periods=ic_by_period(letters, maximum_period),
+        kasiski_votes=kasiski_factor_votes(sample),
+        ic_periods=ic_by_period(sample, maximum_period),
         length_divisors=divisors(length),
         length_prime_factors=prime_factors(length),
         group_count=len(normalized.groups),
@@ -779,6 +788,9 @@ def render_report(stats: TextStatistics, *, width: int = 76) -> str:
     )
 
     heading("Repeated sequences")
+    if stats.length > SAMPLE_LETTERS:
+        lines.append(f"  Repeats and periods are measured on the first "
+                     f"{SAMPLE_LETTERS:,} letters only.")
     any_repeats = False
     for size in sorted(stats.repeats):
         found = stats.repeats[size]

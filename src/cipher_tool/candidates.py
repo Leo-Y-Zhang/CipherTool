@@ -171,6 +171,20 @@ class Candidate:
             return float("-inf")
         return self.score / len(self.plaintext)
 
+    @property
+    def charged_score(self) -> float:
+        """Score per letter after paying for the keys the search had.
+
+        The score is the log10 probability of the text. Taking off the log10
+        of the number of keys puts a reading from a small search and one from
+        a large search on the same footing: the large one needs a better text
+        to say as much. A supplied key was not searched for and costs nothing.
+        """
+        if not self.plaintext:
+            return float("-inf")
+        keys = float(self.diagnostics.get("key_space_log10", 0.0))
+        return (self.score - keys) / len(self.plaintext)
+
     def confidence(self) -> str:
         """Coarse label for sorting human attention.
 
@@ -265,8 +279,14 @@ def ranking_key(candidate: Candidate) -> tuple[int, float, float]:
     """Sort key for the candidate ranking, best first in ascending order.
 
     1. The confidence label, ``strong`` before ``promising`` before ``weak``.
-    2. The per-letter score.
+    2. The per-letter score, after a charge for the keys that were searched.
     3. The total score.
+
+    The charge is what puts a true Caesar answer above a near miss from the
+    substitution climb. That climb has 26! keys to the Caesar shift's 26, and
+    it can swap two rare letters and score a hair better than the message:
+    MEASURED on 200-letter Caesar messages, K read as J at -0.8069 per letter
+    against -0.8078 for the truth, and the near miss came first, `strong`.
 
     A total score is a sum over letters, so it is only comparable between
     readings of the same length. Ranking on it alone let any search that reads
@@ -278,14 +298,13 @@ def ranking_key(candidate: Candidate) -> tuple[int, float, float]:
     per letter, `strong`, agreed by three attacks), and the paste screen
     escalated to deep and printed the Polybius letters as its answer.
 
-    For two readings of the same length, the per-letter order IS the total
-    order, so within a label nothing changes there. The total is kept as the
-    last key for the rare pair whose totals differ by less than the division
-    can show; exact ties keep arrival order, because the sort is stable.
+    The total is kept as the last key for the rare pair whose totals differ by
+    less than the division can show; exact ties keep arrival order, because
+    the sort is stable.
     """
     return (
         CONFIDENCE_ORDER.index(candidate.confidence()),
-        -candidate.normalised_score,
+        -candidate.charged_score,
         -candidate.score,
     )
 
@@ -418,8 +437,9 @@ class CandidateSet:
         return ranked[0] if ranked else None
 
     def score_gap(self) -> float | None:
-        """Normalised-score margin between the best candidate and the best
-        candidate that says something DIFFERENT.
+        """Per-letter margin between the best candidate and the best
+        candidate that says something DIFFERENT, as the ranking measures it:
+        each score has paid for the keys its search had.
 
         A large gap means the search found one clearly better answer. A tiny
         gap means several keys explain the ciphertext about equally well,
@@ -460,7 +480,7 @@ class CandidateSet:
             if (len(candidate.plaintext) != len(best.plaintext)
                     and candidate.confidence() != label):
                 continue
-            return best.normalised_score - candidate.normalised_score
+            return best.charged_score - candidate.charged_score
         return None
 
     def corroborations(self) -> list[str]:
