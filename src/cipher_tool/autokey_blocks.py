@@ -12,12 +12,13 @@ to English are scored.
 
 from __future__ import annotations
 
+import math
 import re
 
 from .candidates import Candidate, CandidateSet
 from .normalize import NormalizedText, normalize
 from .scoring import annotate, default_scorer
-from .statistics import ENGLISH_LETTER_FREQUENCY
+from .statistics import ENGLISH_LETTER_FREQUENCY, SAMPLE_LETTERS
 
 EN = [ENGLISH_LETTER_FREQUENCY[chr(65 + i)] / 100 for i in range(26)]
 
@@ -26,12 +27,26 @@ def _chi(counts: list[int], n: int) -> float:
     return sum((c - n * e) ** 2 / (n * e) for c, e in zip(counts, EN))
 
 
+def _unchain(values: list[int], block: int,
+             sign: int) -> tuple[list[int], list[bool]]:
+    """Decrypt with primer A, and say which places a primer k adds k to.
+
+    *sign* 1 is Vigenere, p = c - prev; -1 is Beaufort, p = prev - c.
+    """
+    base, prev = [], 0
+    for i, c in enumerate(values):
+        prev = sign * (c - (0 if i % block == 0 else prev)) % 26
+        base.append(prev)
+    return base, [sign == -1 or i % block % 2 == 1 for i in range(len(values))]
+
+
 def solve(source: str | NormalizedText, *, scorer=None, top: int = 5,
           max_block: int = 40, keep: int = 4,
           time_budget: float | None = None) -> CandidateSet:
     """Every block length to *max_block* and none; both forms; both word orders.
 
-    *time_budget* is accepted for the pipeline; 4,300 letters take a second.
+    *time_budget* is accepted for the pipeline; 4,300 letters take a second,
+    and the block length of a longer text is chosen on its first letters.
     """
     engine = scorer or default_scorer()
     norm = normalize(source) if isinstance(source, str) else source
@@ -51,25 +66,24 @@ def solve(source: str | NormalizedText, *, scorer=None, top: int = 5,
     tried = []
     for reverse, v in orders:
         for block in [*range(2, min(max_block, n - 1) + 1), n]:
-            for sign in (1, -1):  # 1: Vigenere, p = c - prev; -1: Beaufort, p = prev - c
-                up = [sign == -1 or i % block % 2 == 1 for i in range(n)]  # places that get +k
-                base, prev = [], 0
-                for i, c in enumerate(v):
-                    prev = sign * (c - (0 if i % block == 0 else prev)) % 26
-                    base.append(prev)
+            for sign in (1, -1):
+                base, up = _unchain(v[:SAMPLE_LETTERS], block, sign)
                 plus, minus = [0] * 26, [0] * 26
                 for d, u in zip(base, up):
                     (plus if u else minus)[d] += 1
                 chi, k = min((_chi([plus[(x - k) % 26] + minus[(x + k) % 26]
-                                    for x in range(26)], n), k) for k in range(26))
-                tried.append((chi, reverse, block, sign, k, base, up))
+                                    for x in range(26)], len(base)), k)
+                             for k in range(26))
+                tried.append((chi, reverse, block, sign, k, v))
 
-    for _, reverse, block, sign, k, base, up in sorted(tried, key=lambda t: t[0])[:keep]:
+    for _, reverse, block, sign, k, v in sorted(tried, key=lambda t: t[0])[:keep]:
+        base, up = _unchain(v, block, sign)
         plain = "".join(chr(65 + (d + (k if u else -k)) % 26) for d, u in zip(base, up))
         form = "Vigenere" if sign == 1 else "Beaufort"
         restart = block < n
         diag = {"block": block if restart else None, "words_reversed": reverse,
-                "form": form, "primer": chr(65 + k)}
+                "form": form, "primer": chr(65 + k),
+                "key_space_log10": math.log10(26 * len(tried))}
         annotate(diag, plain, engine)
         every = f"restarted every {block} letters" if restart else "one chain"
         flip = ", each word written backwards" if reverse else ""

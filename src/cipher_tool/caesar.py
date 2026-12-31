@@ -9,6 +9,8 @@ building block of every periodic cipher here. Method: ALGORITHMS.md,
 
 from __future__ import annotations
 
+import math
+import time
 from typing import Any, Sequence
 
 from .candidates import Candidate, CandidateSet
@@ -206,9 +208,8 @@ def solve(
         Accepted for a uniform solver interface and not used for filtering
         here, for the reason above.
     time_budget:
-        Accepted for a uniform solver interface. Never triggers: 26
-        decryptions of any realistic text take milliseconds, so cutting this
-        search short could only lose evidence.
+        Seconds after which no further shift is judged, best first and at
+        least one. No message comes near it; 300,000 letters do.
     **options:
         Anything else is ignored, and recorded in the diagnostics under
         ``options_ignored`` so that a mistyped option is visible rather than
@@ -231,6 +232,7 @@ def solve(
     if not letters:
         return CandidateSet()
 
+    started = time.monotonic()
     ignored = ", ".join(sorted(options)) if options else ""
 
     plaintexts = [_apply_shift(letters, -shift % ALPHABET_SIZE)
@@ -249,10 +251,11 @@ def solve(
     agree = chi_best == score_best
 
     candidates = CandidateSet()
-    for shift in range(ALPHABET_SIZE):
+    for shift in sorted(range(ALPHABET_SIZE), key=score_ranks.__getitem__):
         plaintext = plaintexts[shift]
         diagnostics: dict[str, Any] = {
             "shifts_tested": ALPHABET_SIZE,
+            "key_space_log10": math.log10(ALPHABET_SIZE),
             "chi_squared": chi_squared[shift],
             "rank_by_chi2": chi_ranks[shift],
             "rank_by_ngram": score_ranks[shift],
@@ -277,4 +280,9 @@ def solve(
                 display=normalized.relayout(plaintext),
             )
         )
+        if (time_budget is not None
+                and time.monotonic() - started >= time_budget):
+            for candidate in candidates:
+                candidate.diagnostics["time_budget_hit"] = True
+            break
     return candidates

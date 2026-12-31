@@ -353,6 +353,7 @@ def solve(
     plaintext = "".join(ALPHABET[best_key[value]] for value in values)
     diagnostics: dict[str, object] = {
         "symbols": symbols,
+        "key_space_log10": symbols * math.log10(26),
         "units": len(units),
         "units_per_symbol": round(per_symbol, 2),
         "restarts": runs,

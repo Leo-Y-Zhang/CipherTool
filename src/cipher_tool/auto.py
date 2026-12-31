@@ -735,6 +735,13 @@ def auto_solve(
             f"Choose one of: {', '.join(EFFORT_LEVELS)}."
         )
 
+    begun = time.monotonic()
+
+    def left() -> float | None:
+        """What is left of ``max_time``, never nothing at all."""
+        return (None if max_time is None
+                else max(max_time - (time.monotonic() - begun), 0.05))
+
     engine = scorer or default_scorer()
     normalized = normalize(source) if isinstance(source, str) else source
     stats = analyse(normalized)
@@ -848,7 +855,8 @@ def auto_solve(
         usable = digits[:len(digits) - odd]
         if len(usable) >= 100 and 2 <= len(distinct) <= 6:
             started = time.monotonic()
-            found = polybius.solve_unknown_square(usable, top=top, seed=seed)
+            found = polybius.solve_unknown_square(usable, top=top, seed=seed,
+                                                  time_budget=left())
             ranked = found.ranked()[:top]
             for candidate in ranked:
                 result.candidates.add(candidate)
@@ -873,7 +881,7 @@ def auto_solve(
                 # it allows for a stray symbol itself.
                 started = time.monotonic()
                 found = seriated.solve(digits, scorer=engine, top=top,
-                                       seed=seed)
+                                       seed=seed, time_budget=left())
                 ranked = found.ranked()[:top]
                 for candidate in ranked:
                     result.candidates.add(candidate)
@@ -901,7 +909,7 @@ def auto_solve(
             started = time.monotonic()
             found = nihilist.solve(
                 normalized, top=top, seed=seed,
-                **({"time_budget": max_time} if max_time else {}))
+                **({"time_budget": left()} if max_time else {}))
             ranked = found.ranked()[:top]
             for candidate in ranked:
                 result.candidates.add(candidate)

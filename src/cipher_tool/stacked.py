@@ -10,6 +10,7 @@ ALGORITHMS.md, "Stacked ciphers: a polyalphabetic under a transposition".
 
 from __future__ import annotations
 
+import math
 import time
 from collections import Counter
 from typing import Any, Sequence
@@ -338,6 +339,9 @@ def solve(
                 "columns": found_width,
                 "polyalphabetic_period": found_period,
                 "polyalphabetic_key": key,
+                "key_space_log10": (
+                    candidate.diagnostics["key_space_log10"]
+                    + found_period * math.log10(26)),
                 "block_coset_ic": round(signal, 5),
                 "transposition_key": candidate.key,
                 "search": (

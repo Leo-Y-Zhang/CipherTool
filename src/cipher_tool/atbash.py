@@ -123,6 +123,7 @@ def solve(
     if options:
         diagnostics["options_ignored"] = ", ".join(sorted(options))
 
+    diagnostics["key_space_log10"] = 0.0  # one reading, no key to choose
     annotate(diagnostics, plaintext, engine)
 
     candidates = CandidateSet()

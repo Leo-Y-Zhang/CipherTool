@@ -10,6 +10,7 @@ alphabet works (Quagmire I as well). Method and measurements: ALGORITHMS.md,
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 from dataclasses import dataclass
 
@@ -152,6 +153,9 @@ def solve(source: str | NormalizedText, *, scorer: EnglishScorer | None = None,
             "column_index_of_coincidence": alignment.column_ic,
             "aligned_index_of_coincidence": alignment.aligned_ic,
             "column_shifts": shifts,
+            "key_space_log10": (
+                candidate.diagnostics["key_space_log10"]
+                + (alignment.period - 1) * math.log10(len(ALPHABET))),
         })
         annotate(diagnostics, candidate.plaintext, engine)
         found.add(Candidate(

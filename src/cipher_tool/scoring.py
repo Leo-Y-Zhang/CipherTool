@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Sequence
 
 from .reference import COMMON_WORDS, EXTENDED_WORDS, IMPLAUSIBLE_DIGRAPHS
+from .statistics import SAMPLE_LETTERS
 
 ALPHABET_SIZE = 26
 
@@ -690,12 +691,71 @@ def normalised_score(text: str) -> float:
     return default_scorer().normalised(text)
 
 
+def log10_orders(count: int) -> float:
+    """log10 of the number of orders *count* things can be put in."""
+    return math.lgamma(count + 1) / math.log(10)
+
+
+def log10_assignments(symbols: int, alphabet: int = ALPHABET_SIZE) -> float:
+    """log10 of the ways to give each of *symbols* cipher symbols a letter.
+
+    No letter is used twice, as in a simple substitution. With more symbols
+    than letters that is impossible, so then letters may repeat.
+    """
+    if symbols > alphabet:
+        return symbols * math.log10(alphabet)
+    return log10_orders(alphabet) - log10_orders(alphabet - symbols)
+
+
+def chance_log10(
+    scorer: EnglishScorer,
+    plaintext: str,
+    key_space: float,
+    *,
+    rearranged: bool = False,
+) -> float:
+    """Bound how many readings this good the search finds in noise (log10).
+
+    The evidence for a reading is how much likelier the letter model makes it
+    than letters without any English in them: 26 equally likely ones or, for
+    a transposition (*rearranged*), whose letters were given, English letters
+    in no order. Such noise reaches evidence ``x`` under one key at most once
+    in ``x`` tries, so ``10**key_space`` keys are expected to find at most
+    ``10**key_space / x`` readings as good. Near or above 0 (one or more) the
+    search finds something as fluent in noise.
+
+    Each different run of four letters counts once, because a periodic
+    ciphertext forces the repeats: TMENTMENTMEN is one word of news. A run that
+    comes back is therefore neither for nor against the text, so a message
+    pasted twice is judged like the same message pasted once. ALGORITHMS.md,
+    "Evidence against the number of keys", has the reasons, what this costs the
+    bound, and the measurements.
+    """
+    values = scorer.encode(_letters(plaintext))
+    size = ALPHABET_SIZE
+    noise = scorer._log1 if rearranged else [-math.log10(size)] * size
+    table = scorer.table()
+    evidence = scorer.score_values(values[:3]) - sum(
+        noise[value] for value in values[:3])
+    runs = {((a * size + b) * size + c) * size + d for a, b, c, d
+            in zip(values, values[1:], values[2:], values[3:])}
+    evidence += sum(table[run] - noise[run % size] for run in runs)
+    return key_space - evidence
+
+
 def annotate(diagnostics: dict, plaintext: str, scorer: EnglishScorer) -> dict:
     """Attach the standard evidence fields to a candidate's diagnostics.
 
     Every solver calls this so that candidate reports are consistent and
-    ``Candidate.confidence`` always has the two signals it needs.
+    ``Candidate.confidence`` always has the signals it needs. A solver that
+    searched puts ``key_space_log10`` in *diagnostics* first (and
+    ``rearranged`` for a transposition); ``chance_log10`` then says whether
+    the text is long enough for that many keys. All of it is measured on the
+    first ``SAMPLE_LETTERS`` letters of a very long text.
     """
+    if len(plaintext) > SAMPLE_LETTERS:
+        plaintext = plaintext[:SAMPLE_LETTERS]
+        diagnostics["evidence_from"] = f"the first {SAMPLE_LETTERS:,} letters"
     report = scorer.breakdown(plaintext)
     diagnostics["normalised_score"] = report.ngram_per_letter
     diagnostics["word_coverage"] = report.word_coverage
@@ -711,6 +771,11 @@ def annotate(diagnostics: dict, plaintext: str, scorer: EnglishScorer) -> dict:
             "window, though the whole scores badly -- the rest may be "
             "numbers, coordinates or a key rather than prose"
         )
+    key_space = diagnostics.get("key_space_log10")
+    if key_space is not None:
+        diagnostics["chance_log10"] = round(chance_log10(
+            scorer, plaintext, key_space,
+            rearranged=bool(diagnostics.get("rearranged"))), 2)
     words = scorer.find_words(plaintext, minimum_length=5)[:6]
     if words:
         diagnostics["words_seen"] = ", ".join(words)

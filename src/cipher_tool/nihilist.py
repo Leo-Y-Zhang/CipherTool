@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import collections
 import itertools
+import math
 import re
 from dataclasses import dataclass
 
@@ -232,6 +233,9 @@ def solve(source, *, scorer=None, top: int = 5, seed: int | None = None,
         diagnostics = dict(candidate.diagnostics)
         diagnostics.update({
             "nihilist_period": recovery.period,
+            # Each key letter is one of the 25 cells of the square.
+            "key_space_log10": (candidate.diagnostics["key_space_log10"]
+                                + recovery.period * math.log10(25)),
             "key_coordinates": list(recovery.key_coordinates),
             "cell_index_of_coincidence": round(
                 recovery.index_of_coincidence(), 5),

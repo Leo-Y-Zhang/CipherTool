@@ -16,6 +16,7 @@ ciphertext forms".
 from __future__ import annotations
 
 import itertools
+import math
 import random
 import time
 from typing import Sequence
@@ -654,6 +655,7 @@ def solve(
             "hill_climb_sweeps": row["sweeps"],
             "random_restarts": row["restarts"],
             "max_primer_tried": max(sizes),
+            "key_space_log10": row["size"] * math.log10(ALPHABET_SIZE),
             "letters": len(letters),
             "caveat": ATTACK_CAVEAT,
         }

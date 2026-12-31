@@ -8,6 +8,7 @@ ALGORITHMS.md, "Affine".
 
 from __future__ import annotations
 
+import math
 import time
 from typing import Any, Final, Sequence
 
@@ -299,6 +300,8 @@ def solve(
                 "a": multiplier,
                 "b": offset,
                 "a_inverse": inverse,
+                "key_space_log10": math.log10(
+                    len(VALID_MULTIPLIERS) * ALPHABET_SIZE),
                 "chi_squared": chi_values[-1],
                 "cipher_alphabet": cipher_alphabet(multiplier, offset),
             }

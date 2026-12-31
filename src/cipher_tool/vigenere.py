@@ -10,6 +10,7 @@ Method and measurements: ALGORITHMS.md, "Vigenere".
 from __future__ import annotations
 
 import itertools
+import math
 import time
 from collections import Counter
 from dataclasses import dataclass
@@ -30,6 +31,7 @@ from .normalize import (
 from .reference import ENGLISH_IC, ENGLISH_LETTER_FREQUENCY, RANDOM_IC
 from .scoring import EnglishScorer, annotate, default_scorer
 from .statistics import (
+    SAMPLE_LETTERS,
     Repeat,
     find_repeats,
     ic_by_period,
@@ -705,7 +707,7 @@ def estimate_key_lengths(
     if max_key_length < 1:
         raise ValueError("max_key_length must be at least 1")
 
-    letters = _letters_of(source)
+    letters = _letters_of(source)[:SAMPLE_LETTERS]
     if not letters:
         return []
 
@@ -971,6 +973,9 @@ def refine_key(
             for trial_letter in range(ALPHABET_SIZE):
                 if trial_letter == current:
                     continue
+                if deadline is not None and time.monotonic() >= deadline:
+                    stopped_early = True
+                    break
                 key_values[position] = trial_letter
                 trial_score = score_of(key_values)
                 if trial_score > local_best:
@@ -1256,7 +1261,10 @@ def solve(
         if length > len(letters):
             continue
 
-        diagnostics = {"search": "chi-squared per column"}
+        diagnostics = {
+            "search": "chi-squared per column",
+            "key_space_log10": length * math.log10(ALPHABET_SIZE),
+        }
         row = evidence_by_length.get(length)
         if row is not None:
             diagnostics["length_rank"] = row.rank
@@ -1315,6 +1323,7 @@ def solve(
                     f"length {length}"
                 ),
                 "keys_tried": found.keys_tried,
+                "key_space_log10": length * math.log10(ALPHABET_SIZE),
                 "exhaustive": found.exhaustive,
                 "ranking_sample_letters": found.sample_length,
                 "ranking_sample_score": sample_score,

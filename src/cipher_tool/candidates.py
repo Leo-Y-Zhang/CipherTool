@@ -14,9 +14,12 @@ the operator to read the plaintext before believing it.
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Iterable, Iterator, Sequence
+
+from .statistics import SAMPLE_LETTERS
 
 if TYPE_CHECKING:  # imported lazily at runtime -- readable builds a model
     from .readable import Reading
@@ -97,6 +100,19 @@ _DEGENERATE_SHARE_FROM = 40
 _DEGENERATE_DISTINCT = 17
 _DEGENERATE_DISTINCT_FROM = 200
 
+# ---------------------------------------------------------------------------
+# Chance
+#
+# The two signals read the plaintext and cannot see how many keys were tried
+# to get it. A search with more keys than the text has evidence always finds
+# something fluent: sixty Es came back `strong` as TMENTMENT... under a
+# four-letter Vigenere key. `scoring.chance_log10` bounds how many readings
+# this good the same search would find in random letters; above one in a
+# thousand the reading is a lead, not an answer. The limit is that low because
+# a run makes some forty searches and each is one more look. The measurements
+# before and after are in ALGORITHMS.md, "Evidence against the number of keys".
+_CHANCE_LIMIT = -3.0
+
 CONFIDENCE_ORDER = ("strong", "promising", "weak", "unlikely")
 
 
@@ -158,7 +174,21 @@ class Candidate:
             return float("-inf")
         return self.score / len(self.plaintext)
 
-    def confidence(self) -> str:
+    @property
+    def charged_score(self) -> float:
+        """Score per letter after paying for the keys the search had.
+
+        The score is the log10 probability of the text. Taking off the log10
+        of the number of keys puts a reading from a small search and one from
+        a large search on the same footing: the large one needs a better text
+        to say as much. A supplied key was not searched for and costs nothing.
+        """
+        if not self.plaintext:
+            return float("-inf")
+        keys = float(self.diagnostics.get("key_space_log10", 0.0))
+        return (self.score - keys) / len(self.plaintext)
+
+    def confidence(self, *, count_keys: bool = True) -> str:
         """Coarse label for sorting human attention.
 
         Uses the per-letter n-gram score and, when the solver recorded it,
@@ -173,6 +203,12 @@ class Candidate:
         diagnostics, and the label is weakened to it. Without that, a search
         with more key freedom than ciphertext produces a fluent sentence that
         satisfies both thresholds and is not the plaintext.
+
+        A solver that searched also says how many keys it had. When random
+        letters would give a reading this good too often, the label is held
+        at ``promising``: see ``_CHANCE_LIMIT``. ``count_keys=False`` leaves
+        that out and says how the text reads; it is for deciding whether to
+        search on, never for showing to anybody.
         """
         ngram = self.diagnostics.get("normalised_score", self.normalised_score)
         coverage = self.diagnostics.get("word_coverage")
@@ -220,12 +256,20 @@ class Candidate:
         if degenerate is not None:
             label = max(label, "weak", key=CONFIDENCE_ORDER.index)
 
+        if count_keys and self.could_be_chance():
+            label = max(label, "promising", key=CONFIDENCE_ORDER.index)
+
         cap = self.diagnostics.get("confidence_cap")
         if cap in CONFIDENCE_ORDER:
             # CONFIDENCE_ORDER runs strongest to weakest, so the larger index
             # is the weaker label and that is the one to keep.
             return max(label, cap, key=CONFIDENCE_ORDER.index)
         return label
+
+    def could_be_chance(self) -> bool:
+        """True when this search finds readings as good in random letters."""
+        chance = self.diagnostics.get("chance_log10")
+        return chance is not None and chance > _CHANCE_LIMIT
 
     def preview(self, width: int = 76) -> str:
         """First *width* characters of the plaintext, ellipsised."""
@@ -240,8 +284,14 @@ def ranking_key(candidate: Candidate) -> tuple[int, float, float]:
     """Sort key for the candidate ranking, best first in ascending order.
 
     1. The confidence label, ``strong`` before ``promising`` before ``weak``.
-    2. The per-letter score.
+    2. The per-letter score, after a charge for the keys that were searched.
     3. The total score.
+
+    The charge is what puts a true Caesar answer above a near miss from the
+    substitution climb. That climb has 26! keys to the Caesar shift's 26, and
+    it can swap two rare letters and score a hair better than the message:
+    MEASURED on 200-letter Caesar messages, K read as J at -0.8069 per letter
+    against -0.8078 for the truth, and the near miss came first, `strong`.
 
     A total score is a sum over letters, so it is only comparable between
     readings of the same length. Ranking on it alone let any search that reads
@@ -253,14 +303,13 @@ def ranking_key(candidate: Candidate) -> tuple[int, float, float]:
     per letter, `strong`, agreed by three attacks), and the paste screen
     escalated to deep and printed the Polybius letters as its answer.
 
-    For two readings of the same length, the per-letter order IS the total
-    order, so within a label nothing changes there. The total is kept as the
-    last key for the rare pair whose totals differ by less than the division
-    can show; exact ties keep arrival order, because the sort is stable.
+    The total is kept as the last key for the rare pair whose totals differ by
+    less than the division can show; exact ties keep arrival order, because
+    the sort is stable.
     """
     return (
         CONFIDENCE_ORDER.index(candidate.confidence()),
-        -candidate.normalised_score,
+        -candidate.charged_score,
         -candidate.score,
     )
 
@@ -393,8 +442,9 @@ class CandidateSet:
         return ranked[0] if ranked else None
 
     def score_gap(self) -> float | None:
-        """Normalised-score margin between the best candidate and the best
-        candidate that says something DIFFERENT.
+        """Per-letter margin between the best candidate and the best
+        candidate that says something DIFFERENT, as the ranking measures it:
+        each score has paid for the keys its search had.
 
         A large gap means the search found one clearly better answer. A tiny
         gap means several keys explain the ciphertext about equally well,
@@ -435,7 +485,7 @@ class CandidateSet:
             if (len(candidate.plaintext) != len(best.plaintext)
                     and candidate.confidence() != label):
                 continue
-            return best.normalised_score - candidate.normalised_score
+            return best.charged_score - candidate.charged_score
         return None
 
     def corroborations(self) -> list[str]:
@@ -515,8 +565,11 @@ def render_candidate(
     diagnostics = {
         k: v
         for k, v in candidate.diagnostics.items()
-        if k not in {"normalised_score"}
+        if k not in {"normalised_score", "key_space_log10", "chance_log10"}
     }
+    chance = _describe_chance(candidate)
+    if chance is not None:
+        diagnostics["chance"] = chance
     if diagnostics:
         lines.append("  Evidence:")
         for name in sorted(diagnostics):
@@ -536,7 +589,8 @@ def render_candidate(
     # The line above is the decryption. This one is the same letters made
     # readable -- printed second, and only when the split is worth trusting,
     # so nobody mistakes the toolkit's spacing for part of the answer.
-    reading = _reading_of(candidate)
+    letters = candidate.plaintext
+    reading = _reading_of(letters if full_text else letters[:SAMPLE_LETTERS])
     if reading is not None:
         if full_text:
             lines.append("  Reading:")
@@ -547,8 +601,21 @@ def render_candidate(
     return "\n".join(lines)
 
 
-def _reading_of(candidate: Candidate) -> Reading | None:
-    """The candidate's plaintext spaced and cased, or None if not worth it.
+def _describe_chance(candidate: Candidate) -> str | None:
+    """The chance that the search found this in noise, in words."""
+    chance = candidate.diagnostics.get("chance_log10")
+    keys = candidate.diagnostics.get("key_space_log10")
+    if chance is None or keys is None:
+        return None
+    if candidate.could_be_chance():
+        return (f"a search of 10^{keys:.1f} keys can find a reading this "
+                f"good in {len(candidate.plaintext)} random letters")
+    return (f"under 1 in 10^{math.floor(-chance)} that one of 10^{keys:.1f} "
+            "keys makes random letters read this well")
+
+
+def _reading_of(plaintext: str) -> Reading | None:
+    """The plaintext spaced and cased, or None if it is not worth showing.
 
     Returns nothing rather than a bad reading. Below the lexicon threshold a
     split invents word breaks that are not there, and a plaintext of digits or
@@ -557,9 +624,9 @@ def _reading_of(candidate: Candidate) -> Reading | None:
     """
     from .readable import read_plaintext  # lazy: builds a language model
 
-    if not candidate.plaintext:
+    if not plaintext:
         return None
-    reading = read_plaintext(candidate.plaintext)
+    reading = read_plaintext(plaintext)
     return reading if reading.trustworthy else None
 
 

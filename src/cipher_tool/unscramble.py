@@ -235,6 +235,7 @@ def solve(
     from . import substitution  # local: avoids a cycle
     from .candidates import CandidateSet
     from .normalize import normalize
+    from .scoring import annotate, default_scorer, log10_orders
 
     text = normalize(source) if isinstance(source, str) else source
     letters = text.letters
@@ -262,10 +263,14 @@ def solve(
         candidate.diagnostics = dict(candidate.diagnostics)
         candidate.diagnostics.update({
             "scramble_width": found.width,
+            "key_space_log10": (candidate.diagnostics["key_space_log10"]
+                                + log10_orders(found.width)),
             "scramble_permutation": list(found.permutation),
             "order_score": found.score,
             "order_control": found.control,
             "order_gap": found.gap,
         })
+        annotate(candidate.diagnostics, candidate.plaintext,
+                 scorer if scorer is not None else default_scorer())
         rebuilt.add(candidate)
     return rebuilt

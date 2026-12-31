@@ -918,6 +918,14 @@ class TestPasteFlowReachesTheAnswerItself(unittest.TestCase):
                                "", "q")
         self.assertNotIn("Searching harder", output)
 
+    def test_a_message_too_short_to_prove_its_reading_is_not_searched_again(
+            self) -> None:
+        """Ten letters under a Caesar shift are read at once. No search can show
+        more than those ten letters hold, and one with more keys shows less."""
+        output = paste_session(caesar.encrypt("ATTACKDAWN", 3), "", "q")
+        self.assertIn("ATTACKDAWN", "".join(output.split()))
+        self.assertNotIn("Searching harder", output)
+
     def test_text_that_was_never_encrypted_is_not_escalated(self) -> None:
         """Nothing is gained by searching harder for a cipher that is absent,
         and this is the exact path where a deeper search used to invent one.

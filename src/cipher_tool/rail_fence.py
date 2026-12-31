@@ -7,6 +7,7 @@ is tried and scored as English. Method: ALGORITHMS.md, "Rail fence".
 
 from __future__ import annotations
 
+import math
 import time
 from typing import Any
 
@@ -209,6 +210,9 @@ def solve(
             diagnostics: dict[str, Any] = {
                 "rails": rails,
                 "offset": offset,
+                "key_space_log10": math.log10(sum(
+                    cycle_length(count) for count in range(2, highest + 1))),
+                "rearranged": True,
                 "cycle_length": cycle_length(rails),
                 "rail_lengths": ",".join(
                     str(count) for count in rail_counts(length, rails, offset)

@@ -335,6 +335,21 @@ Together the two measurements separate the three main families:
 This table is the whole basis of the heuristic report -- and it is a
 heuristic, not an identification.
 
+**A family is called `likely` only beyond what chance gives,** one text in a
+thousand, and that depends on the length. The IC of random letters scatters
+round 0.0385: one text in a thousand passes 0.0492 at 100 letters and 0.0395 at
+1,000 (IC is Pearson's chi-squared in other units, so its table gives the
+limit). A fixed margin of 0.002 used to serve for every length, and 71 of 502
+random texts of 100 to 1,000 letters were `likely` polyalphabetic; none is now.
+The price is short Vigenere messages with a key of 5: 33 of 50 were `likely`
+polyalphabetic at 100 letters and none is, 21 of 25 at 200 and 14 are. They
+stay `possible`, and the report says that random letters get this far too.
+
+A key length is `likely` only if its columns look more like one alphabet than
+the text as a whole does, by 3.1 standard deviations. A Caesar message looks
+like English in columns of any width, and 47 of 125 were told a likely key
+length; 2 are now.
+
 ### Kasiski examination
 
 If a repeated plaintext string happens to line up with the same part of a
@@ -437,26 +452,26 @@ evidence: twenty restarts converging on one key is worth far more than one
 restart finding it once.
 
 **The order** is the confidence label first (`strong`, `promising`, `weak`,
-`unlikely`), then the score per letter, then the total score. A total is a
-sum over letters, so it only compares readings of the same length, and for
-those the per-letter order is the total order anyway. Ranking on the total
-alone let any search that reads the ciphertext as fewer letters win on a
-short message, and the README's own example did: on its 50-letter Caesar
-ciphertext at `--fast`, a 25-letter Polybius reading (-26.7 in total, -1.07
-per letter, `promising`) ranked above the correct shift (-49.9, -1.00 per
-letter, `strong`, agreed by three attacks). The label goes before the
-per-letter score because a short reading from a search with a lot of key
-freedom can match English per letter: on one run the same Polybius search
-scored -0.995 per letter against the Caesar answer's -0.998.
+`unlikely`), then the score per letter after a charge for the keys that were
+searched ("Evidence against the number of keys", below), then the total score.
+A total is a sum over letters, so it only compares readings of the same
+length. Ranking on the total alone let any search that reads the ciphertext as
+fewer letters win on a short message, and the README's own example did: on its
+50-letter Caesar ciphertext at `--fast`, a 25-letter Polybius reading (-26.7
+in total, -1.07 per letter, `promising`) ranked above the correct shift
+(-49.9, -1.00 per letter, `strong`, agreed by three attacks). The label goes
+before the per-letter score because a short reading from a search with a lot
+of key freedom can match English per letter: on one run the same Polybius
+search scored -0.995 per letter against the Caesar answer's -0.998.
 
-`score_gap()` reports the per-letter margin between the best candidate and
-the best one with a different plaintext. A large gap means the search found
-one clearly better answer; a tiny gap means several keys explain the
-ciphertext about equally well, which is exactly when a human must look at
-the text rather than the number. A reading of a different length with a
-weaker label is not counted as a rival, because the label already separated
-them; a reading of the same length counts whatever its label, since a
-near-miss key is what the margin is for.
+`score_gap()` reports the per-letter margin between the best candidate and the
+best one with a different plaintext, after that charge. A large gap means the
+search found one clearly better answer; a tiny gap means several keys explain
+the ciphertext about equally well, which is exactly when a human must look at
+the text rather than the number. A reading of a different length with a weaker
+label is not counted as a rival, because the label already separated them; a
+reading of the same length counts whatever its label, since a near-miss key is
+what the margin is for.
 
 Confidence labels are deliberately coarse and pessimistic. `strong` requires
 **both** a good n-gram score and good word coverage, because either alone can
@@ -500,6 +515,106 @@ corpus samples from 40 to 3,000 letters: zero false positives, and all eight
 known collapse texts caught. Rejecting a correct answer would be worse than
 anything this guard prevents, so the thresholds sit well clear of real text on
 one side and well clear of every observed collapse on the other.
+
+### Evidence against the number of keys
+
+Neither signal knows how many keys were tried. A four-letter Vigenere key has
+26^4 = 456,976 values, so any eight letters have that many readings, and one of
+them is usually a pair of words: random QOKCWYDB came back as HEATNOTS,
+`strong`. This is Shannon's unicity distance. Below a certain length a
+ciphertext fits several sensible messages, and no scorer can tell which one was
+sent.
+
+**The evidence** for a reading is a likelihood ratio: how much likelier the
+letter model makes it than letters with no English in them would.
+
+    evidence = P(reading | English) / P(reading | noise)
+
+The model gives each letter a probability after the three before it, and those
+add up to 1, so over all texts the average of this ratio in noise is 1. By
+Markov's inequality one key reaches evidence *x* in noise at most once in *x*
+tries, and by the union bound a search of *K* keys finds at most *K* / *x*
+such readings on average: every key counts as one look. `scoring.chance_log10`
+is the log10 of *K* / *x*. Every solver states its *K* as `key_space_log10`,
+and a reading above -3 (one in a thousand) is held at `promising`. The check
+can lower a label, never raise one, and the reading stays in the list with the
+reason printed as `chance`.
+
+Two things decide what counts as noise:
+
+- **A transposition did not choose its letters.** They were English before the
+  search began, so they are no evidence. The noise is then English letters in no
+  order, and only what the order adds counts. For every other cipher it is 26
+  equally likely letters.
+- **Repetition is not news.** Sixty Es under a four-letter key must read as one
+  four-letter word fifteen times. Each different run of four letters therefore
+  counts once, however often it returns. A returning run then has the factor 1
+  instead of its own, which lifts the average by one in 26 at most each time:
+  the bound is exact until a run returns and close while few do. Counting
+  returning runs when they speak against the text would keep it exact, but
+  then a real message sent four times lost its label, so that was taken back.
+
+The bound is for one search on such noise. A `--fast` run makes about forty
+(each key length is one), so for the whole run it is one in 25. And a ciphertext
+is not noise: the wrong family can still see the pattern the right one left. So
+whole runs were measured, with `--fast` where nothing else is said, and seed 1.
+
+False alarms, any reading `strong` for a text that no search in the run can
+solve:
+
+| Texts | runs | before | after |
+|---|---|---|---|
+| random letters, 5 to 9 long | 300 | 73 | 0 |
+| random letters, 10 to 20 long | 160 | 3 | 0 |
+| random letters, 40 and 100 long | 30 | 1 | 0 |
+| shuffled English, 8 to 20 long | 120 | 57 | 0 |
+| shuffled English, 40 to 400 long | 52 | 1 | 0 |
+| double transposition, 17-letter Vigenere key, Playfair, 60 and 200 long | 66 | 0 | 0 |
+| random and shuffled, 7 to 20 long, `normal` effort | 80 | 40 | 0 |
+| random digits, marks and the letters ADFG(V)X, 40 to 240 long | 80 | 5 | 0 |
+| patterns such as sixty Es, `ABAB...` and the alphabet three times | 10 | 6 | 0 |
+
+"Before" is the same candidates, labelled and ranked without the count of keys.
+None in 898 leaves room for a true rate of 0.3% over such a mix (95%
+confidence). The bound is a loose one: 1 of the 490 texts of random letters gave
+any reading past the limit, whatever its label, where one in 25 would be 20.
+
+True messages, cut from well-known prose that is not in the corpus. "Right"
+means the first reading is the message, letter for letter; "wrong" that another
+reading came first and was `strong`:
+
+| Cipher and letters | runs | right, before | after | right and `strong`, before | after | wrong and `strong`, before | after |
+|---|---|---|---|---|---|---|---|
+| Caesar, 10 to 200 | 75 | 47 | 71 | 42 | 43 | 1 | 0 |
+| affine, 15 to 40 | 36 | 24 | 35 | 22 | 21 | 1 | 0 |
+| substitution, 90 to 200 | 24 | 6 | 6 | 5 | 5 | 2 | 2 |
+| Vigenere, key of 3, 15 to 40 | 36 | 12 | 23 | 11 | 12 | 2 | 0 |
+| Vigenere, key of 5, 25 to 200 | 44 | 26 | 29 | 24 | 24 | 0 | 0 |
+| Vigenere, key of 8, 80 and 130 | 16 | 5 | 5 | 4 | 4 | 0 | 0 |
+| columnar, 5 columns, 15 to 40 | 36 | 20 | 29 | 18 | 19 | 5 | 0 |
+| columnar, 7 columns, 40 to 200 | 28 | 23 | 25 | 22 | 21 | 3 | 2 |
+| blocks of 5, 25 and 40 | 24 | 20 | 23 | 17 | 17 | 0 | 0 |
+| all | 319 | 183 | 246 | 165 | 166 | 14 | 4 |
+
+Four of the 172 texts that had the true reading as `strong` somewhere in the
+list have it as `promising` now: that is the price.
+
+**The same count orders the ranking.** Each score pays log10(*K*) before two
+readings are compared. A substitution climb has 26! keys and can swap two rare
+letters of a Caesar message for a hair more score than the message itself:
+ASKQUESTIONS came first as ASJQUESTIONS, `strong`, above the true reading. Most
+of the gain in the "right" columns is this.
+
+The noise has 26 letters, and a text of two or three symbols has not. For it the
+figure printed as `chance` says too much: 2 of 15 random texts of two letters had
+a reading past the limit. None was `strong`, because so few letters fail the
+word and letter checks, but there the label rests on those alone.
+
+What the check does not catch is a reading that is nearly right. The four in the
+last column are two substitutions with rare letters exchanged (KHISLODGING for
+PHISLODGING) and two transpositions with the first letter at the end of the
+line. The noise has no English in it, and these have. The margin between the
+best two readings, and the person reading them, are for that.
 
 ---
 
@@ -590,9 +705,10 @@ Every candidate carries `chi_squared`, `rank_by_chi2`, `rank_by_ngram` and
 ### Limitations
 
 `solve` returns **all 26** candidates, not the best few: `top` is accepted for
-a uniform solver interface but does no filtering, and `time_budget` never
-triggers, because hiding the margin between the winner and the field would
-throw away the most useful thing a Caesar attack produces. Trim with
+a uniform solver interface but does no filtering, because hiding the margin
+between the winner and the field would throw away the most useful thing a Caesar
+attack produces. Only a text of some 100,000 letters or more can use up
+`time_budget`; the likeliest shifts are then returned, marked as cut. Trim with
 `CandidateSet.top(n)`; read the margin with `score_gap()`. Chi-squared alone is
 unreliable on a few dozen letters, which is when the two measures disagree and
 a human should look. Empty input gives an empty `CandidateSet`, and
@@ -1474,7 +1590,8 @@ counts. The chi-squared distance to English picks the primer.
 Every block length from 2 to 40, plus no restart at all; both forms; the
 words as written and reversed. The four combinations whose letters look most
 like English are decrypted and scored. On 4,300 letters this is about a
-second.
+second. The block length of a very long text is chosen on its first 20,000
+letters.
 
 ## The family tell: letters moved, not changed
 

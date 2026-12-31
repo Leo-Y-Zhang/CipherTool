@@ -524,7 +524,7 @@ def solve(source, *, scorer=None, top: int = 5, seed: int | None = None,
     """
     from .candidates import Candidate, CandidateSet
     from .normalize import normalize
-    from .scoring import annotate, default_scorer
+    from .scoring import annotate, default_scorer, log10_orders
 
     text = normalize(source) if isinstance(source, str) else source
     symbols = getattr(text, "symbols", "")
@@ -546,6 +546,7 @@ def solve(source, *, scorer=None, top: int = 5, seed: int | None = None,
         "split_ic_first": round(split.ic_first, 5),
         "split_ic_second": round(split.ic_second, 5),
         "units": len(split.first_classes),
+        "key_space_log10": 2 * log10_orders(25),  # two free squares
         "search": (
             f"annealing, not exhaustive: {restarts} restart(s) of "
             f"{STEPS_PER_RESTART} moves over two squares"

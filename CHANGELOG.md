@@ -14,6 +14,13 @@ Add entries here as you work. Suggested headings: `Added`, `Changed`,
 
 ### Added
 
+- **A `strong` label needs more evidence than the search had keys.** Sixty Es
+  came back `strong` as TMENTMENT... under a four-letter Vigenere key, and so
+  did 73 of 300 random texts of 5 to 9 letters. Every solver now states how many
+  keys it had, and a reading that so many keys could find in random letters is
+  held at `promising`. Of 898 texts that say nothing, 186 had a `strong`
+  reading before and none has now; of 319 true messages 172 had theirs before
+  and 168 have it now. The report prints the figure as `chance`.
 - **Polybius coordinates written in strips.** 2026 8B wrote each block of
   five letters as their five row digits, then their five column digits
   (2,414 digits, last strip two letters). The digit-only route tried the
@@ -26,6 +33,15 @@ Add entries here as you work. Suggested headings: `Added`, `Changed`,
 
 ### Changed
 
+- **Readings pay for their keys before they are ranked.** On a 200-letter
+  Caesar message the substitution climb came first with ASJQUESTIONS for
+  ASKQUESTIONS, `strong`, a hair above the true reading.
+- **A cipher family is called `likely` only beyond what chance gives.** 71 of
+  502 random texts of 100 to 1,000 letters were `likely` polyalphabetic, and 47
+  of 125 Caesar messages had a `likely` key length; now none and 2. One letter
+  over and over is no longer the signature of a fractionating cipher.
+- **A very long text is measured on its first 20,000 letters:** repeats,
+  periods and the evidence for each reading. The report says so.
 - **The Bifid square climb steps about 2.6 times faster.** Decrypting was
   1.0 ms of each 1.4 ms step on 2016 7B's 1,639 letters. Which cipher letter
   and coordinate feed each plaintext letter depends only on the period, so it
@@ -35,6 +51,22 @@ Add entries here as you work. Suggested headings: `Added`, `Changed`,
 
 ### Fixed
 
+- **Very long texts stay near `--max-time`.** With a limit of 5 seconds,
+  300,000 letters took 100 seconds (Vigenere) and 176 (Caesar) on a busy
+  laptop; they take 9 to 19 now, for five kinds of text at three efforts. A
+  message written in digits was never told of the limit: 24,000 digits of a
+  Polybius square took 95 seconds, now 6. The step under way is still
+  finished, so three million letters take 40.
+- **Control codes in a ciphertext file no longer reach the terminal.** They
+  are printed spelled out (`\x1b`), in every command, in `--output` files and
+  where the parser quotes a mistyped argument. A character that standard
+  output has no code for (redirected on Windows) is spelled out the same way;
+  it used to end the command with an error.
+- **`--output` refuses to overwrite the ciphertext file,** by whatever name it
+  is given, before the search starts, in the shell and with redirected input.
+- **A block permutation reads the clock while it settles a block.** It was
+  read between block sizes only: `auto --deep --max-time 5` on 50 letters ran
+  for 9 seconds, 5 of them in that stage.
 - **Morse is read first, then the letters are solved.** A paste of dots,
   dashes and `/` stopped at the letterless-input exit, so even plain Morse
   came back as a fixed-length code cut in threes. `auto_solve` now decodes
