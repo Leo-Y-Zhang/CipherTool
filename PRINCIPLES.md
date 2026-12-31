@@ -1,5 +1,5 @@
 # Principles
-Checked: 2026-12-24
+Checked: 2026-12-31
 
 One page for the next person who changes this code, and for anyone asked to explain it.
 
@@ -14,8 +14,9 @@ One page for the next person who changes this code, and for anyone asked to expl
 
 ## Design principles
 - The text as typed is never changed. Everything else is worked out from it, `src/cipher_tool/normalize.py`.
-- Two measures must agree before a guess is `strong`: letter patterns and real words. A solver that knows its text is too
-  short can only lower the label, `src/cipher_tool/candidates.py`.
+- Two measures must agree before a guess is `strong`: letter patterns and real words. The text must also hold more
+  evidence than the search had keys. That check, and a solver that knows its text is too short, can only lower the label,
+  `src/cipher_tool/candidates.py`.
 - Every solver takes the same scorer and returns the same kind of list, so the pipeline can compare them and one broken
   solver cannot stop the rest, `src/cipher_tool/auto.py`.
 - One module per cipher, with the attack beside the cipher and the reasoning in the docstring, for example
@@ -31,10 +32,12 @@ Left out on purpose: someone who already controls the computer, and modern ciphe
 | What could go wrong | What stops it | Proof |
 | :-- | :-- | :-- |
 | A fluent but wrong text is labelled `strong` | Two measures must agree, and Playfair under 800 letters is capped at `promising` | `tests/test_candidates.py::test_good_ngrams_but_poor_coverage_is_not_strong`, `tests/test_playfair.py::test_a_short_climb_is_capped_below_strong` |
+| Nonsense is labelled `strong`, because a search with many keys finds words in any short or repetitive text | Every search states its number of keys, and a reading it could find in random letters more than once in a hundred tries is capped at `promising` | `tests/test_chance.py::test_random_letters_are_not_strong`, `tests/test_chance.py::test_nonsense_with_a_pattern_is_not_strong` |
+| A big search beats the true answer of a small one by swapping two rare letters | Readings pay for the number of keys searched before they are ranked | `tests/test_chance.py::test_a_caesar_message_is_read_letter_for_letter` |
 | A cipher is wrong the same way in both directions, so it undoes itself but reads no real message | Worked examples published by others, for ADFGX, ADFGVX, Nihilist and Bifid | `tests/test_published_vectors.py::test_adfgvx` |
 | Digits are dropped and half a message is solved with confidence | A solver that reads only letters is capped, and says why, when the rest matters | `tests/test_auto.py::test_a_letters_stage_is_capped_and_says_why` |
 | The message is sent somewhere | No network code: imports are checked, and a full solve runs with sockets that raise | `tests/test_compliance.py::test_no_networking_module_is_imported`, `tests/test_compliance.py::test_a_full_solve_never_opens_a_socket` |
 | A package or a build action is swapped for a bad one | No runtime packages, checked after a real install; actions are pinned to a commit | `tests/test_compliance.py::test_pyproject_declares_no_runtime_dependencies`, `.github/workflows/ci.yml` |
-| A ciphertext file holds terminal control codes, and `show` prints them raw, so it can clear the screen or fake a line | Nothing yet | OPEN: strip control characters other than line breaks and tabs before printing the original |
-| `--output` names the ciphertext file itself, and the only copy is overwritten without a word | Nothing yet | OPEN: refuse an output path that is the input file |
-| A very long text runs far past `--max-time` (300,000 letters with a limit of 5 seconds: 38 seconds in the first stage, 59 in all) | The clock is checked between stages and inside most searches, not often enough inside Vigenere | OPEN: check the deadline inside the Vigenere search, and test it with a long text |
+| A ciphertext file holds terminal control codes, so a report can clear the screen or fake a line | Everything is printed through one function, which spells control codes and direction marks out (`\x1b`) | `tests/test_hostile_files.py::test_every_command_that_shows_the_original_layout`, `tests/test_hostile_files.py::test_there_is_one_way_to_print` |
+| `--output` names the ciphertext file itself, and the only copy is overwritten without a word | The same file by any name (another path or letter case, a link, a redirect) is refused before the search starts, in the shell too | `tests/test_hostile_files.py::test_the_same_path_is_refused`, `tests/test_hostile_files.py::test_a_second_name_for_the_same_file_is_refused`, `tests/test_hostile_files.py::test_a_message_redirected_from_the_file_is_refused` |
+| A very long text runs far past `--max-time` | Repeats, periods and the evidence for a reading are measured on the first 20,000 letters, and the slow steps read the clock. With a limit of 5 seconds 300,000 letters took 9 to 19 seconds on a busy laptop (100 and 176 before); each step under way is finished | `tests/test_long_texts.py::test_the_key_length_measurements`, `tests/test_long_texts.py::test_the_evidence_for_a_reading`, `tests/test_long_texts.py::test_caesar_judges_the_likeliest_shift_and_stops` |

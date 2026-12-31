@@ -82,8 +82,12 @@ class TestControlCodesStayOffTheTerminal(InAFolder):
 
     def test_a_report_written_to_a_file_is_clean_too(self) -> None:
         report = self.folder / "report.txt"
-        run("show", "--text", HOSTILE, "--output", str(report))
-        self.assert_clean(report.read_text(encoding="utf-8"))
+        code, _, err = run("show", "--text", HOSTILE + "\udcff",
+                           "--output", str(report))
+        self.assertEqual(code, 0, err)
+        written = report.read_text(encoding="utf-8")
+        self.assert_clean(written)
+        self.assertIn(r"\udcff", written)
 
     def test_the_paste_screen(self) -> None:
         # Escapes only: the other codes carry letters, which change the message.

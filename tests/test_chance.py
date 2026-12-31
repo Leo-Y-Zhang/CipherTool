@@ -146,6 +146,12 @@ class TestTheMeasure(unittest.TestCase):
         gibberish = labelled("XQZJKVWPXQZJKVWPLKJHQWZX", 0.0)
         self.assertEqual(gibberish.confidence(), "unlikely")
 
+    def test_the_limit_is_one_in_a_hundred(self) -> None:
+        for chance, label in ((-1.99, "promising"), (-2.01, "strong")):
+            reading = labelled(MESSAGE, 0.0)
+            reading.diagnostics["chance_log10"] = chance
+            self.assertEqual(reading.confidence(), label, chance)
+
     def test_the_report_says_why(self) -> None:
         held = render_candidate(labelled("HEATNOTS", 4 * math.log10(26)))
         self.assertIn("in 8 random letters", held)
@@ -174,6 +180,18 @@ class TestNonsenseThroughThePipeline(unittest.TestCase):
             if best is not None and best.confidence() == "strong":
                 wrong.append((text, best.method, best.key, best.plaintext))
         self.assertEqual(wrong, [])
+
+    def test_shuffled_english_is_not_strong(self) -> None:
+        # English letters in no order: 26 of 40 such texts were `strong`.
+        rng = random.Random(1008)
+        for _ in range(8):
+            start = rng.randrange(len(MESSAGE) - 12)
+            text = "".join(rng.sample(MESSAGE[start:start + 12], 12))
+            for found in auto_solve(text, effort="fast",
+                                    seed=1).candidates.ranked():
+                self.assertNotEqual(found.confidence(), "strong",
+                                    f"{text}: {found.method} {found.key} "
+                                    f"{found.plaintext}")
 
 
 class TestTrueAnswersKeepTheirLabel(unittest.TestCase):
@@ -213,6 +231,15 @@ class TestKeysAreChargedForInTheRanking(unittest.TestCase):
         found = CandidateSet([near, true])
         self.assertIs(found.best(), true)
         self.assertGreater(found.score_gap(), 0.10)
+
+    def test_the_charge_is_the_number_of_keys(self) -> None:
+        # In the units of the score, so that a prior of one key in K is what
+        # the ranking applies; a key somebody supplied costs nothing.
+        self.assertAlmostEqual(
+            Candidate("", "", -30.0, "A" * 20,
+                      {"key_space_log10": 10.0}).charged_score, -2.0)
+        self.assertAlmostEqual(
+            Candidate("", "", -30.0, "A" * 20).charged_score, -1.5)
 
     def test_a_much_better_reading_still_wins_with_more_keys(self) -> None:
         wrong = Candidate("Caesar shift", "shift=9", -250.0, "Q" + MESSAGE[1:],

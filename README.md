@@ -189,7 +189,7 @@ cipher_tool analyse message.txt
 python run_tests.py
 ```
 
-You should see 1,712 tests pass, plus roughly 3,000 subtests.
+You should see 1,765 tests pass, plus roughly 3,000 subtests.
 Budget half an hour on a laptop: measured at 33 minutes 19 seconds on a
 machine that was busy with something else at the time, and 27 minutes 34
 seconds earlier the same evening. Nearly all of it is the randomised
@@ -476,6 +476,16 @@ from a text stuffed with short accidental words. A candidate is only labelled
 by score per letter, so a reading that is shorter because the cipher packs two
 symbols into each letter cannot win on its smaller total.
 
+A third check asks whether the text is long enough for the search. Try enough
+keys and any few letters turn into words: 73 of 300 random texts of 5 to 9
+letters used to come back `strong`. Every solver now states how many keys it
+had, and a reading that so many keys could find in random letters is held at
+`promising`.
+The same number is charged to each score before readings are ranked, so a
+substitution with 26! keys cannot edge out a Caesar shift with 26 by getting one
+rare letter wrong. `ALGORITHMS.md`, "Evidence against the number of keys", has
+the reasoning and the measured false alarms and lost labels.
+
 ### Diagnosis before attack
 
 Two measurements do most of the work:
@@ -534,21 +544,24 @@ differs.
 
 ## Reading the output honestly
 
-Every solve prints candidates like this:
+Every solve prints candidates like this one, from
+`cipher_tool vigenere examples/02_vigenere.txt` with some evidence lines left
+out:
 
 ```
 Candidate 1
   Method:      Vigenere
-  Key/config:  key=THUNDER (length 7)
-  Score:       -631.45 (-0.902 per letter)
+  Key/config:  key=ORCHID
+  Score:       -521.36 (-0.745 per letter)
   Confidence:  strong  [heuristic]
   Evidence:
-    - kasiski_votes: 7 scored 225
-    - mean_column_ic: 0.0684
-    - word_coverage: 0.8900
-    - words_seen: THROUGH, MESSAGE, HARBOUR
-  Plaintext:   THERE ISNOT HINGS OFATA LTOCH ARACT ER...
-  Reading:     There is nothing so fatal to character...
+    - chance: under 1 in 10^403 that one of 10^8.5 keys makes random letters read this well
+    - kasiski_votes: 69
+    - mean_column_ic: 0.0672
+    - word_coverage: 0.9371
+    - words_seen: MESSAGE, FOURTEENTH, REGRET, POSITION, ASSURANCE, REQUIRE
+  Plaintext:   OYOUR MESSA GEOFT HEFOU RTEEN THIRE GRETT HATIA MNOTY ETINA POSIT IONTO G...
+  Reading:     O your message of the fourteenth I regret that I am not yet in a position...
 ```
 
 **Things to know about that output:**
