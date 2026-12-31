@@ -11,13 +11,13 @@ ALGORITHMS.md, "English scoring" and "Word coverage".
 from __future__ import annotations
 
 import math
-from collections import Counter
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Sequence
 
 from .reference import COMMON_WORDS, EXTENDED_WORDS, IMPLAUSIBLE_DIGRAPHS
+from .statistics import SAMPLE_LETTERS
 
 ALPHABET_SIZE = 26
 
@@ -707,10 +707,6 @@ def log10_assignments(symbols: int, alphabet: int = ALPHABET_SIZE) -> float:
     return log10_orders(alphabet) - log10_orders(alphabet - symbols)
 
 
-#: A run of this many letters seen before counts as copied, not as news.
-REPEAT_LETTERS = 4
-
-
 def chance_log10(
     scorer: EnglishScorer,
     plaintext: str,
@@ -718,38 +714,31 @@ def chance_log10(
     *,
     rearranged: bool = False,
 ) -> float:
-    """log10 of how many readings this good the search finds in random letters.
+    """Bound how many readings this good the search finds in noise (log10).
 
-    The model is a probability distribution over texts, so at most ``1/p``
-    texts can have probability ``p`` or more. A random text of ``n`` letters
-    is one of ``26**n``, so one key turns it into a text that good with a
-    chance of at most ``1 / (p * 26**n)``, and ``10**key_space`` keys are
-    expected to find at most that many times as many. It is an upper bound: a
-    small value means the reading is no accident, a value near or above 0
-    means the search finds something as fluent in noise.
+    The evidence for a reading is how much likelier the letter model makes it
+    than letters without any English in them: 26 equally likely ones or, for
+    a transposition (*rearranged*), whose letters were given, English letters
+    in no order. Such noise reaches evidence ``x`` under one key at most once
+    in ``x`` tries, so ``10**key_space`` keys are expected to find at most
+    ``10**key_space / x`` readings as good. Near or above 0 (one or more) the
+    search finds something as fluent in noise.
 
-    Letters that repeat an earlier run are left out of the count, because a
-    periodic ciphertext forces them: TMENTMENTMEN is one word of evidence.
-
-    *rearranged* is for transpositions. The letters are given and only their
-    order was searched, so the comparison is with the orders those letters
-    have, not with every text of that length.
+    Each different run of four letters counts once, because a periodic
+    ciphertext forces the repeats: TMENTMENTMEN is one word of news.
+    ALGORITHMS.md, "Evidence against the number of keys", has the reasons and
+    the measurements.
     """
-    letters = _letters(plaintext)
-    if not letters:
-        return key_space
-    if rearranged:
-        texts = log10_orders(len(letters)) - sum(
-            log10_orders(count) for count in Counter(letters).values())
-        return key_space - texts - scorer.score(letters)
-    seen: set[str] = set()
-    fresh = 0
-    for end in range(1, len(letters) + 1):
-        run = letters[max(0, end - REPEAT_LETTERS):end]
-        fresh += run not in seen
-        seen.add(run)
-    return key_space - fresh * (
-        math.log10(ALPHABET_SIZE) + scorer.normalised(letters))
+    values = scorer.encode(_letters(plaintext))
+    size = ALPHABET_SIZE
+    noise = scorer._log1 if rearranged else [-math.log10(size)] * size
+    quadgrams = {((a * size + b) * size + c) * size + d for a, b, c, d
+                 in zip(values, values[1:], values[2:], values[3:])}
+    table = scorer.table()
+    evidence = scorer.score_values(values[:3]) - sum(
+        noise[value] for value in values[:3])
+    evidence += sum(table[run] - noise[run % size] for run in quadgrams)
+    return key_space - evidence
 
 
 def annotate(diagnostics: dict, plaintext: str, scorer: EnglishScorer) -> dict:
@@ -759,8 +748,12 @@ def annotate(diagnostics: dict, plaintext: str, scorer: EnglishScorer) -> dict:
     ``Candidate.confidence`` always has the signals it needs. A solver that
     searched puts ``key_space_log10`` in *diagnostics* first (and
     ``rearranged`` for a transposition); ``chance_log10`` then says whether
-    the text is long enough for that many keys.
+    the text is long enough for that many keys. All of it is measured on the
+    first ``SAMPLE_LETTERS`` letters of a very long text.
     """
+    if len(plaintext) > SAMPLE_LETTERS:
+        plaintext = plaintext[:SAMPLE_LETTERS]
+        diagnostics["evidence_from"] = f"the first {SAMPLE_LETTERS:,} letters"
     report = scorer.breakdown(plaintext)
     diagnostics["normalised_score"] = report.ngram_per_letter
     diagnostics["word_coverage"] = report.word_coverage

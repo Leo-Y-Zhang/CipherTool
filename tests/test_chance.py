@@ -9,6 +9,7 @@ measure that stops it, and check that short true answers keep their label.
 
 from __future__ import annotations
 
+import itertools
 import math
 import random
 import unittest
@@ -18,6 +19,7 @@ from cipher_tool.auto import auto_solve
 from cipher_tool.candidates import Candidate, CandidateSet, render_candidate
 from cipher_tool.scoring import (
     annotate,
+    chance_log10,
     default_scorer,
     log10_assignments,
     log10_orders,
@@ -62,6 +64,26 @@ class TestTheMeasure(unittest.TestCase):
         # beats any four-letter key; read as what it is, it does not.
         reading = labelled("TMEN" * 15, 4 * math.log10(26))
         self.assertEqual(reading.confidence(), "promising")
+        twice, often = (chance_log10(default_scorer(), "TMEN" * times, 0.0)
+                        for times in (2, 15))
+        self.assertAlmostEqual(twice, often)
+
+    def test_one_key_and_random_letters(self) -> None:
+        # The bound itself: evidence of 1 in 10 at most once in 10 texts, for
+        # both kinds of noise. It rests on the model being a distribution.
+        scorer, rng = default_scorer(), random.Random(1008)
+        for noise in (None, [10 ** value for value in scorer._log1]):
+            texts = ("".join(rng.choices(ALPHABET, noise, k=8))
+                     for _ in range(4000))
+            reached = sum(chance_log10(scorer, text, 0.0,
+                                       rearranged=noise is not None) <= -1
+                          for text in texts)
+            self.assertLessEqual(reached, 400)
+        table = scorer.table()
+        for context in range(0, 26 ** 3, 101):
+            self.assertLessEqual(sum(
+                10 ** value for value in table[context * 26:context * 26 + 26]
+            ), 1 + 1e-9)
 
     def test_a_rearrangement_is_judged_against_its_own_letters(self) -> None:
         # Eight letters in 8! orders make several fluent words. The letters
@@ -71,16 +93,45 @@ class TestTheMeasure(unittest.TestCase):
         full = labelled(MESSAGE, log10_orders(8), rearranged=True)
         self.assertEqual(full.confidence(), "strong")
 
+    def test_a_line_of_true_text_settles_a_short_transposition(self) -> None:
+        # The letters come with the ciphertext, so what a transposition has
+        # to beat is the same letters in no order at all, and forty letters
+        # in a real order beat that by many powers of ten.
+        for start in (0, 10, 25):
+            with self.subTest(start=start):
+                reading = labelled(MESSAGE[start:start + 40],
+                                   log10_orders(6), rearranged=True)
+                self.assertEqual(reading.confidence(), "strong",
+                                 reading.diagnostics["chance_log10"])
+
+    def test_shuffled_english_does_not_settle_a_transposition(self) -> None:
+        # The hardest noise for a transposition: real English letters, in an
+        # order no key can put right. The best of all 120 orders of five
+        # columns must stay above the limit.
+        rng = random.Random(1008)
+        accidents = 0
+        for _ in range(200):
+            start = rng.randrange(len(MESSAGE) - 12)
+            letters = list(MESSAGE[start:start + 12])
+            rng.shuffle(letters)
+            text = "".join(letters)
+            best = max((columnar.decrypt(text, order) for order in
+                        itertools.permutations(range(5))),
+                       key=default_scorer().score)
+            accidents += chance_log10(default_scorer(), best, log10_orders(5),
+                                      rearranged=True) <= -2
+        self.assertEqual(accidents, 0)
+
     def test_it_only_ever_lowers_a_label(self) -> None:
         gibberish = labelled("XQZJKVWPXQZJKVWPLKJHQWZX", 0.0)
         self.assertEqual(gibberish.confidence(), "unlikely")
 
     def test_the_report_says_why(self) -> None:
         held = render_candidate(labelled("HEATNOTS", 4 * math.log10(26)))
-        self.assertIn("too short", held)
+        self.assertIn("in 8 random letters", held)
         clear = render_candidate(labelled(MESSAGE, 4 * math.log10(26)))
         self.assertIn("1 in 10^", clear)
-        self.assertNotIn("too short", clear)
+        self.assertNotIn("can find a reading", clear)
 
 
 class TestNonsenseThroughThePipeline(unittest.TestCase):

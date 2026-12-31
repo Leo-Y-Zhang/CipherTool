@@ -25,7 +25,12 @@ from .normalize import (
     to_numbers,
 )
 from .scoring import EnglishScorer, annotate, default_scorer
-from .statistics import chi_squared_english, ic_by_period, kasiski_factor_votes
+from .statistics import (
+    SAMPLE_LETTERS,
+    chi_squared_english,
+    ic_by_period,
+    kasiski_factor_votes,
+)
 
 #: Canonical variant names accepted by :func:`solve`.
 BEAUFORT = "beaufort"
@@ -395,8 +400,9 @@ def solve(
     # Independent evidence about the period, measured once and attached to
     # every candidate so a human can see whether the statistics agree with the
     # key length that happened to score best.
-    ic_rows = dict(ic_by_period(letters, max(lengths)))
-    votes = kasiski_factor_votes(letters, maximum_factor=max(2, max(lengths)))
+    sample = letters[:SAMPLE_LETTERS]
+    ic_rows = dict(ic_by_period(sample, max(lengths)))
+    votes = kasiski_factor_votes(sample, maximum_factor=max(2, max(lengths)))
 
     cipher_values = to_numbers(letters)
 

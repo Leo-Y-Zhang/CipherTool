@@ -12,8 +12,9 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-from cipher_tool import permutation, statistics, vigenere
-from cipher_tool.scoring import default_scorer, load_corpus_text
+from cipher_tool import (autokey_blocks, beaufort, caesar, permutation,
+                         statistics, vigenere)
+from cipher_tool.scoring import annotate, default_scorer, load_corpus_text
 
 ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
@@ -63,6 +64,30 @@ class TestTheCountsAreTakenFromASample(unittest.TestCase):
                         lambda: vigenere.estimate_key_lengths(ciphertext)),
                     statistics.SAMPLE_LETTERS)
 
+    def test_the_evidence_for_a_reading(self) -> None:
+        # One reading of 300,000 letters took 4 seconds to judge, so with a
+        # limit of 5 the first stage (Atbash) used it up and Caesar never ran.
+        diagnostics: dict = {}
+        self.assertEqual(
+            self.longest_seen(
+                default_scorer(), "breakdown",
+                lambda: annotate(diagnostics, self.text, default_scorer())),
+            statistics.SAMPLE_LETTERS)
+        self.assertIn(f"first {statistics.SAMPLE_LETTERS:,} letters",
+                      diagnostics["evidence_from"])
+        self.assertNotIn("evidence_from", annotate(
+            {}, self.text[:900], default_scorer()))
+
+    def test_the_key_length_measurements_of_beaufort(self) -> None:
+        ciphertext = beaufort.encrypt(self.text, "LEMONADE")
+        for name in ("ic_by_period", "kasiski_factor_votes"):
+            with self.subTest(measurement=name):
+                self.assertEqual(
+                    self.longest_seen(
+                        beaufort, name,
+                        lambda: beaufort.solve(ciphertext, time_budget=0)),
+                    statistics.SAMPLE_LETTERS)
+
     def test_the_key_is_still_found(self) -> None:
         ciphertext = vigenere.encrypt(self.text, "LEMONADE")
         best = vigenere.solve(ciphertext, brute_force_up_to=0,
@@ -70,6 +95,35 @@ class TestTheCountsAreTakenFromASample(unittest.TestCase):
         self.assertIsNotNone(best)
         self.assertEqual(best.key, "key=LEMONADE")
         self.assertEqual(best.plaintext, self.text)
+
+
+class TestCheapSearchesKeepTheirLimitToo(unittest.TestCase):
+    """Work that takes milliseconds on a message takes seconds on 300,000."""
+
+    def test_caesar_judges_the_likeliest_shift_and_stops(self) -> None:
+        ciphertext = caesar.encrypt(long_message(400), 7)
+        self.assertEqual(len(caesar.solve(ciphertext)), 26)
+        cut = caesar.solve(ciphertext, time_budget=0)
+        self.assertEqual([c.key for c in cut], ["shift=7"])
+        self.assertTrue(cut.best().diagnostics["time_budget_hit"])
+
+    def test_block_lengths_of_an_autokey_are_tried_on_a_sample(self) -> None:
+        text = long_message(2 * statistics.SAMPLE_LETTERS)
+        values, chain = [ord(c) - 65 for c in text], []
+        for i, value in enumerate(values):
+            chain.append(chr(65 + (value + (values[i - 1] if i % 9 else 4))
+                             % 26))
+        real, seen = autokey_blocks._unchain, []
+
+        def spy(values, block, sign):
+            seen.append(len(values))
+            return real(values, block, sign)
+
+        with mock.patch.object(autokey_blocks, "_unchain", spy):
+            found = autokey_blocks.solve("".join(chain), keep=1)
+        self.assertEqual(found.best().plaintext, text)
+        self.assertEqual(seen.count(len(text)), 1)
+        self.assertEqual(set(seen), {statistics.SAMPLE_LETTERS, len(text)})
 
 
 class TestTheRefinementStopsInsideAPosition(unittest.TestCase):

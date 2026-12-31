@@ -25,6 +25,7 @@ anywhere; see RULES_COMPLIANCE.md.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 import unicodedata
@@ -104,10 +105,10 @@ def read_source(args: argparse.Namespace) -> tuple[str, str | None]:
             "No ciphertext given. Pass a file, or --text \"HEALI OPASD\", "
             "or - to read standard input."
         )
+    refuse_to_overwrite_the_input(args, 0 if target == "-" else target)
     if target == "-":
         return strip_bom(sys.stdin.read()), None
 
-    refuse_to_overwrite_the_input(args, target)
     return read_file(target)
 
 
@@ -167,17 +168,18 @@ def say(text: str = "", *, file: TextIO | None = None) -> None:
 
 
 def refuse_to_overwrite_the_input(args: argparse.Namespace,
-                                  source: str | None) -> None:
+                                  source: str | int | None) -> None:
     """Stop before any work if ``--output`` names the ciphertext file.
 
     The same file by any name: a relative path, another spelling on a disk
-    that ignores case, or a second link to it.
+    that ignores case, a second link to it, or standard input (*source* 0)
+    redirected from it.
     """
     output = getattr(args, "output", None)
-    if not output or not source:
+    if not output or source is None:
         return
     try:
-        same = Path(output).samefile(source)
+        same = os.path.samefile(output, source)
     except OSError:
         return  # the output does not exist yet, so there is nothing to lose
     if same:

@@ -135,6 +135,23 @@ class TestTheOutputIsNeverTheInput(InAFolder):
             self.skipTest(f"no hard links here: {error}")
         self.assert_refused("show", str(self.message), "--output", str(link))
 
+    def test_another_letter_case_is_refused_where_it_is_the_same_file(
+            self) -> None:
+        other = self.folder / "MESSAGE.TXT"
+        if not other.exists():
+            self.skipTest("this disk tells the two names apart")
+        self.assert_refused("show", str(self.message), "--output", str(other))
+
+    def test_a_message_redirected_from_the_file_is_refused(self) -> None:
+        # `show - --output message.txt < message.txt`, without a second program.
+        terminal = os.dup(0)
+        self.addCleanup(os.close, terminal)
+        self.addCleanup(os.dup2, terminal, 0)
+        with self.message.open("rb") as redirected:
+            os.dup2(redirected.fileno(), 0)
+        with mock.patch("sys.stdin", io.StringIO(CIPHERTEXT)):
+            self.assert_refused("show", "-", "--output", str(self.message))
+
     def test_it_is_refused_before_the_search_not_after(self) -> None:
         with mock.patch.object(cli.auto_module, "auto_solve") as search:
             self.assert_refused("auto", str(self.message), "--fast",

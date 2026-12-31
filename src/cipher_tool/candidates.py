@@ -251,7 +251,7 @@ class Candidate:
         if degenerate is not None:
             label = max(label, "weak", key=CONFIDENCE_ORDER.index)
 
-        if self.too_short_for_its_key():
+        if self.could_be_chance():
             label = max(label, "promising", key=CONFIDENCE_ORDER.index)
 
         cap = self.diagnostics.get("confidence_cap")
@@ -261,7 +261,7 @@ class Candidate:
             return max(label, cap, key=CONFIDENCE_ORDER.index)
         return label
 
-    def too_short_for_its_key(self) -> bool:
+    def could_be_chance(self) -> bool:
         """True when this search finds readings as good in random letters."""
         chance = self.diagnostics.get("chance_log10")
         return chance is not None and chance > _CHANCE_LIMIT
@@ -601,10 +601,9 @@ def _describe_chance(candidate: Candidate) -> str | None:
     keys = candidate.diagnostics.get("key_space_log10")
     if chance is None or keys is None:
         return None
-    if candidate.too_short_for_its_key():
-        return (f"too short to settle a key: {len(candidate.plaintext)} "
-                f"letters against 10^{keys:.1f} keys, so random letters can "
-                "read this well by accident")
+    if candidate.could_be_chance():
+        return (f"a search of 10^{keys:.1f} keys can find a reading this "
+                f"good in {len(candidate.plaintext)} random letters")
     return (f"under 1 in 10^{math.floor(-chance)} that one of 10^{keys:.1f} "
             "keys makes random letters read this well")
 
