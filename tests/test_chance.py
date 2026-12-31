@@ -66,7 +66,7 @@ class TestTheMeasure(unittest.TestCase):
         self.assertEqual(reading.confidence(), "promising")
         twice, often = (chance_log10(default_scorer(), "TMEN" * times, 0.0)
                         for times in (2, 15))
-        self.assertAlmostEqual(twice, often)
+        self.assertGreaterEqual(often, twice)
 
     def test_one_key_and_random_letters(self) -> None:
         # The bound itself: evidence of 1 in 10 at most once in 10 texts, for
@@ -84,6 +84,26 @@ class TestTheMeasure(unittest.TestCase):
             self.assertLessEqual(sum(
                 10 ** value for value in table[context * 26:context * 26 + 26]
             ), 1 + 1e-9)
+
+    def test_no_next_letter_raises_the_evidence_on_average(self) -> None:
+        # What makes it a bound at every length: however a text goes on in
+        # noise, the average factor on its evidence is at most 1. Leaving a
+        # repeat out altogether broke that, because a repeat that counts
+        # AGAINST the text was forgiven with the ones that count for it.
+        scorer = default_scorer()
+        for rearranged in (False, True):
+            noise = ([10 ** value for value in scorer._log1] if rearranged
+                     else [1 / 26] * 26)
+            for start in ("QQQQQQ", "THETHETHE", "TMENTMENT", "XQZJXQZJX"):
+                with self.subTest(start=start, rearranged=rearranged):
+                    before = chance_log10(scorer, start, 0.0,
+                                          rearranged=rearranged)
+                    average = sum(
+                        chance * 10 ** (before - chance_log10(
+                            scorer, start + letter, 0.0,
+                            rearranged=rearranged))
+                        for letter, chance in zip(ALPHABET, noise))
+                    self.assertLessEqual(average, 1 + 1e-9)
 
     def test_a_rearrangement_is_judged_against_its_own_letters(self) -> None:
         # Eight letters in 8! orders make several fluent words. The letters

@@ -724,20 +724,25 @@ def chance_log10(
     ``10**key_space / x`` readings as good. Near or above 0 (one or more) the
     search finds something as fluent in noise.
 
-    Each different run of four letters counts once, because a periodic
-    ciphertext forces the repeats: TMENTMENTMEN is one word of news.
-    ALGORITHMS.md, "Evidence against the number of keys", has the reasons and
-    the measurements.
+    A run of four letters that comes back is no new evidence FOR the text,
+    because a periodic ciphertext forces the repeats: TMENTMENTMEN is one word
+    of news. It still counts when it speaks against the text, or the bound
+    would not hold. ALGORITHMS.md, "Evidence against the number of keys", has
+    the reasons and the measurements.
     """
     values = scorer.encode(_letters(plaintext))
     size = ALPHABET_SIZE
     noise = scorer._log1 if rearranged else [-math.log10(size)] * size
-    quadgrams = {((a * size + b) * size + c) * size + d for a, b, c, d
-                 in zip(values, values[1:], values[2:], values[3:])}
     table = scorer.table()
     evidence = scorer.score_values(values[:3]) - sum(
         noise[value] for value in values[:3])
-    evidence += sum(table[run] - noise[run % size] for run in quadgrams)
+    seen: set[int] = set()
+    for a, b, c, d in zip(values, values[1:], values[2:], values[3:]):
+        run = ((a * size + b) * size + c) * size + d
+        gain = table[run] - noise[d]
+        if gain < 0 or run not in seen:
+            evidence += gain
+        seen.add(run)
     return key_space - evidence
 
 
