@@ -188,7 +188,7 @@ class Candidate:
         keys = float(self.diagnostics.get("key_space_log10", 0.0))
         return (self.score - keys) / len(self.plaintext)
 
-    def confidence(self) -> str:
+    def confidence(self, *, count_keys: bool = True) -> str:
         """Coarse label for sorting human attention.
 
         Uses the per-letter n-gram score and, when the solver recorded it,
@@ -206,7 +206,9 @@ class Candidate:
 
         A solver that searched also says how many keys it had. When random
         letters would give a reading this good too often, the label is held
-        at ``promising``: see ``_CHANCE_LIMIT``.
+        at ``promising``: see ``_CHANCE_LIMIT``. ``count_keys=False`` leaves
+        that out and says how the text reads; it is for deciding whether to
+        search on, never for showing to anybody.
         """
         ngram = self.diagnostics.get("normalised_score", self.normalised_score)
         coverage = self.diagnostics.get("word_coverage")
@@ -254,7 +256,7 @@ class Candidate:
         if degenerate is not None:
             label = max(label, "weak", key=CONFIDENCE_ORDER.index)
 
-        if self.could_be_chance():
+        if count_keys and self.could_be_chance():
             label = max(label, "promising", key=CONFIDENCE_ORDER.index)
 
         cap = self.diagnostics.get("confidence_cap")

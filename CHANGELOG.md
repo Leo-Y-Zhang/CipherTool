@@ -53,8 +53,10 @@ Add entries here as you work. Suggested headings: `Added`, `Changed`,
 
 - **Very long texts stay near `--max-time`.** With a limit of 5 seconds,
   300,000 letters took 100 seconds (Vigenere) and 176 (Caesar) on a busy
-  laptop; they take 9 to 19 now, for five kinds of text at three efforts. The
-  step under way is still finished, so three million letters take 40.
+  laptop; they take 9 to 19 now, for five kinds of text at three efforts. A
+  message written in digits was never told of the limit: 24,000 digits of a
+  Polybius square took 95 seconds, now 6. The step under way is still
+  finished, so three million letters take 40.
 - **Control codes in a ciphertext file no longer reach the terminal.** They
   are printed spelled out (`\x1b`), in every command, in `--output` files and
   where the parser quotes a mistyped argument. A character that standard

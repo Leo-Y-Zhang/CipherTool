@@ -1830,9 +1830,16 @@ def _render_letterless(raw: str) -> str:
 
 
 def _best_confidence(result: "auto_module.AutoResult") -> str:
-    """The confidence label of the best candidate, or the weakest if none."""
+    """How well the best candidate reads, or the weakest label if none.
+
+    This decides whether to search harder, so the number of keys is left out.
+    A message too short to prove its reading gains nothing from a deeper
+    search, which has more keys and proves less: ten letters under a Caesar
+    shift, read at once, were searched for another half minute.
+    """
     best = result.candidates.best()
-    return best.confidence() if best is not None else "unlikely"
+    return (best.confidence(count_keys=False) if best is not None
+            else "unlikely")
 
 
 #: How much of a weak reading to show. Enough to recognise it as nonsense at

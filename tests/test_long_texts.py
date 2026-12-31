@@ -9,12 +9,14 @@ so they are taken from the first part of a very long text.
 
 from __future__ import annotations
 
+import time
 import unittest
 from unittest import mock
 
 from cipher_tool import (autokey_blocks, beaufort, caesar, permutation,
-                         statistics, vigenere)
-from cipher_tool.candidates import Candidate, render_candidate
+                         polybius, seriated, statistics, vigenere)
+from cipher_tool.auto import auto_solve
+from cipher_tool.candidates import Candidate, CandidateSet, render_candidate
 from cipher_tool.scoring import annotate, default_scorer, load_corpus_text
 
 ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -135,6 +137,36 @@ class TestCheapSearchesKeepTheirLimitToo(unittest.TestCase):
         self.assertEqual(found.best().plaintext, text)
         self.assertEqual(seen.count(len(text)), 1)
         self.assertEqual(set(seen), {statistics.SAMPLE_LETTERS, len(text)})
+
+
+class TestAMessageOfDigitsKeepsItsLimitToo(unittest.TestCase):
+    """24,000 digits over 1 to 5 with a limit of 5 seconds took 95: these two
+    searches have a route of their own and were never told of the limit."""
+
+    def test_both_searches_are_given_the_time_that_is_left(self) -> None:
+        given = []
+
+        def nothing(digits, **options):
+            given.append(options.get("time_budget"))
+            time.sleep(0.05)
+            return CandidateSet()
+
+        with mock.patch.object(polybius, "solve_unknown_square", nothing), \
+                mock.patch.object(seriated, "solve", nothing):
+            auto_solve("1524334215" * 50, max_time=5.0)
+            limited, given[:] = list(given), []
+            auto_solve("1524334215" * 50)
+        self.assertEqual(len(limited), 2)
+        self.assertTrue(all(t is not None and 0 < t <= 5 for t in limited), limited)
+        self.assertLess(limited[1], limited[0])
+        self.assertEqual(given, [None, None])
+
+    def test_a_square_is_still_read_with_a_limit(self) -> None:
+        square = "PLAYFIREXMBCDGHKNOQSTUVWZ"
+        digits = "".join(f"{square.index(c) // 5 + 1}{square.index(c) % 5 + 1}"
+                         for c in long_message(1500).replace("J", "I"))
+        best = auto_solve(digits, effort="fast", max_time=20.0).candidates.best()
+        self.assertEqual(best.plaintext, long_message(1500).replace("J", "I"))
 
 
 class TestTheRefinementStopsInsideAPosition(unittest.TestCase):
