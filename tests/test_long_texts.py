@@ -14,6 +14,7 @@ from unittest import mock
 
 from cipher_tool import (autokey_blocks, beaufort, caesar, permutation,
                          statistics, vigenere)
+from cipher_tool.candidates import Candidate, render_candidate
 from cipher_tool.scoring import annotate, default_scorer, load_corpus_text
 
 ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -87,6 +88,16 @@ class TestTheCountsAreTakenFromASample(unittest.TestCase):
                         beaufort, name,
                         lambda: beaufort.solve(ciphertext, time_budget=0)),
                     statistics.SAMPLE_LETTERS)
+
+    def test_one_line_of_reading_does_not_split_the_whole_text(self) -> None:
+        candidate = Candidate("test", "key", -1.0, self.text)
+        for full, longest in ((False, statistics.SAMPLE_LETTERS),
+                              (True, len(self.text))):
+            with self.subTest(full=full):
+                self.assertEqual(self.longest_seen(
+                    default_scorer(), "segment",
+                    lambda: render_candidate(candidate, full_text=full)),
+                    longest)
 
     def test_the_key_is_still_found(self) -> None:
         ciphertext = vigenere.encrypt(self.text, "LEMONADE")

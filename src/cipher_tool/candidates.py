@@ -19,6 +19,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Iterable, Iterator, Sequence
 
+from .statistics import SAMPLE_LETTERS
+
 if TYPE_CHECKING:  # imported lazily at runtime -- readable builds a model
     from .readable import Reading
 
@@ -584,7 +586,8 @@ def render_candidate(
     # The line above is the decryption. This one is the same letters made
     # readable -- printed second, and only when the split is worth trusting,
     # so nobody mistakes the toolkit's spacing for part of the answer.
-    reading = _reading_of(candidate)
+    letters = candidate.plaintext
+    reading = _reading_of(letters if full_text else letters[:SAMPLE_LETTERS])
     if reading is not None:
         if full_text:
             lines.append("  Reading:")
@@ -608,8 +611,8 @@ def _describe_chance(candidate: Candidate) -> str | None:
             "keys makes random letters read this well")
 
 
-def _reading_of(candidate: Candidate) -> Reading | None:
-    """The candidate's plaintext spaced and cased, or None if not worth it.
+def _reading_of(plaintext: str) -> Reading | None:
+    """The plaintext spaced and cased, or None if it is not worth showing.
 
     Returns nothing rather than a bad reading. Below the lexicon threshold a
     split invents word breaks that are not there, and a plaintext of digits or
@@ -618,9 +621,9 @@ def _reading_of(candidate: Candidate) -> Reading | None:
     """
     from .readable import read_plaintext  # lazy: builds a language model
 
-    if not candidate.plaintext:
+    if not plaintext:
         return None
-    reading = read_plaintext(candidate.plaintext)
+    reading = read_plaintext(plaintext)
     return reading if reading.trustworthy else None
 
 
