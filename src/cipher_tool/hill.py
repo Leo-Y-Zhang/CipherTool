@@ -1464,6 +1464,7 @@ def _exhaustive_2x2(
     diagnostics_common: dict[str, Any] = {
         **shared,
         "search": "exhaustive over invertible 2x2 matrices",
+        "key_space_log10": math.log10(invertible_total),
         "keys_scored": scored,
         "invertible_keys_total": invertible_total,
         "matrices_total": search_space_size(2),

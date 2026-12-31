@@ -9,6 +9,7 @@ ALGORITHMS.md, "Beaufort and variant Beaufort".
 
 from __future__ import annotations
 
+import math
 import time
 from typing import Sequence
 
@@ -450,6 +451,7 @@ def solve(
         diagnostics: dict = {
             "variant": _METHOD_NAME[variant_name],
             "key_length": length,
+            "key_space_log10": length * math.log10(ALPHABET_SIZE),
             "column_letters": len(letters) // length,
             "chi_squared_total": row["chi"],
             "column_margin_mean": row["margin"],

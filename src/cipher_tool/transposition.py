@@ -831,6 +831,8 @@ def solve(
             "read_route": read_name,
             "ragged_cells": rows * cols - length,
             "ciphertext_chi_squared": chi,
+            "key_space_log10": math.log10(max(1, tested)),
+            "rearranged": True,
             # Evidence against the family's characteristic false positive:
             # English blocks reassembled in the wrong order. Never ranked on.
             "worst_window_score": _worst_window(engine.encode(plaintext), engine),

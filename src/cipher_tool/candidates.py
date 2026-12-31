@@ -14,6 +14,7 @@ the operator to read the plaintext before believing it.
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Iterable, Iterator, Sequence
@@ -97,6 +98,18 @@ _DEGENERATE_SHARE_FROM = 40
 _DEGENERATE_DISTINCT = 17
 _DEGENERATE_DISTINCT_FROM = 200
 
+# ---------------------------------------------------------------------------
+# Chance
+#
+# The two signals read the plaintext and cannot see how many keys were tried
+# to get it. A search with more keys than the text has evidence always finds
+# something fluent: sixty Es came back `strong` as TMENTMENT... under a
+# four-letter Vigenere key. `scoring.chance_log10` bounds how many readings
+# this good the same search would find in random letters; above one in a
+# hundred the reading is a lead, not an answer. The measurements before and
+# after are in ALGORITHMS.md, "Evidence against the number of keys".
+_CHANCE_LIMIT = -2.0
+
 CONFIDENCE_ORDER = ("strong", "promising", "weak", "unlikely")
 
 
@@ -173,6 +186,10 @@ class Candidate:
         diagnostics, and the label is weakened to it. Without that, a search
         with more key freedom than ciphertext produces a fluent sentence that
         satisfies both thresholds and is not the plaintext.
+
+        A solver that searched also says how many keys it had. When random
+        letters would give a reading this good too often, the label is held
+        at ``promising``: see ``_CHANCE_LIMIT``.
         """
         ngram = self.diagnostics.get("normalised_score", self.normalised_score)
         coverage = self.diagnostics.get("word_coverage")
@@ -220,12 +237,20 @@ class Candidate:
         if degenerate is not None:
             label = max(label, "weak", key=CONFIDENCE_ORDER.index)
 
+        if self.too_short_for_its_key():
+            label = max(label, "promising", key=CONFIDENCE_ORDER.index)
+
         cap = self.diagnostics.get("confidence_cap")
         if cap in CONFIDENCE_ORDER:
             # CONFIDENCE_ORDER runs strongest to weakest, so the larger index
             # is the weaker label and that is the one to keep.
             return max(label, cap, key=CONFIDENCE_ORDER.index)
         return label
+
+    def too_short_for_its_key(self) -> bool:
+        """True when this search finds readings as good in random letters."""
+        chance = self.diagnostics.get("chance_log10")
+        return chance is not None and chance > _CHANCE_LIMIT
 
     def preview(self, width: int = 76) -> str:
         """First *width* characters of the plaintext, ellipsised."""
@@ -515,8 +540,11 @@ def render_candidate(
     diagnostics = {
         k: v
         for k, v in candidate.diagnostics.items()
-        if k not in {"normalised_score"}
+        if k not in {"normalised_score", "key_space_log10", "chance_log10"}
     }
+    chance = _describe_chance(candidate)
+    if chance is not None:
+        diagnostics["chance"] = chance
     if diagnostics:
         lines.append("  Evidence:")
         for name in sorted(diagnostics):
@@ -545,6 +573,20 @@ def render_candidate(
         else:
             lines.append(f"  Reading:     {_ellipsise(reading.text, width)}")
     return "\n".join(lines)
+
+
+def _describe_chance(candidate: Candidate) -> str | None:
+    """The chance that the search found this in noise, in words."""
+    chance = candidate.diagnostics.get("chance_log10")
+    keys = candidate.diagnostics.get("key_space_log10")
+    if chance is None or keys is None:
+        return None
+    if candidate.too_short_for_its_key():
+        return (f"too short to settle a key: {len(candidate.plaintext)} "
+                f"letters against 10^{keys:.1f} keys, so random letters can "
+                "read this well by accident")
+    return (f"under 1 in 10^{math.floor(-chance)} that one of 10^{keys:.1f} "
+            "keys makes random letters read this well")
 
 
 def _reading_of(candidate: Candidate) -> Reading | None:

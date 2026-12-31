@@ -25,7 +25,7 @@ from .normalize import (
 )
 from .patterns import PatternIndex, mapping_from_pair, match_word
 from .reference import ENGLISH_FREQUENCY_ORDER
-from .scoring import EnglishScorer, annotate, default_scorer
+from .scoring import EnglishScorer, annotate, default_scorer, log10_assignments
 
 __all__ = [
     "SubstitutionKey",
@@ -1145,12 +1145,20 @@ def solve(
         # thresholds. The scorer cannot see that; this solver can.
         summary["confidence_cap"] = "promising"
 
+    # Only the letters that occur, and only those nobody supplied, were free.
+    supplied = len(set(letters) & set(fixed_map or ()))
+    key_space = log10_assignments(
+        len(set(letters)) - supplied, len(ALPHABET) - len(fixed_map or ()))
+
     for plain_indices, value in outcomes:
         mapping = dict(zip(ALPHABET, (ALPHABET[index] for index in plain_indices)))
         mapping, q_partner = settle_q(mapping, letters, engine)
         key = SubstitutionKey(mapping)
         plaintext = key.apply(letters)
-        diagnostics: dict[str, object] = {"quadgram_window_score": value}
+        diagnostics: dict[str, object] = {
+            "quadgram_window_score": value,
+            "key_space_log10": key_space,
+        }
         if q_partner is not None:
             diagnostics["q_settled_with"] = q_partner
         annotate(diagnostics, plaintext, engine)

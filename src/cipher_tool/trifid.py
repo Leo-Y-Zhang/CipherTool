@@ -19,7 +19,7 @@ from typing import Sequence
 
 from .candidates import Candidate, CandidateSet
 from .normalize import ALPHABET, NormalizedText, letters_only
-from .scoring import EnglishScorer, annotate, default_scorer
+from .scoring import EnglishScorer, annotate, default_scorer, log10_orders
 
 DEFAULT_ALPHABET = ALPHABET + "+"
 DEFAULT_RESTARTS = 4
@@ -329,6 +329,7 @@ def solve(source: str | NormalizedText, *, scorer: EnglishScorer | None = None,
                 continue
             seen_plaintexts.add(plaintext)
             diagnostics = {"period": value, "cube": recovered.letters,
+                           "key_space_log10": log10_orders(27),
                            "reads": "symbols" if is_raw else "letters",
                            "periods_tested": [row[1] for row in screened],
                            "symbol_mappings_tested": len(mappings),

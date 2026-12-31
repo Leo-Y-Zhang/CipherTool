@@ -28,7 +28,7 @@ from .normalize import (
     letters_only,
     normalize,
 )
-from .scoring import EnglishScorer, annotate, default_scorer
+from .scoring import EnglishScorer, annotate, default_scorer, log10_assignments
 from .statistics import chi_squared_english, index_of_coincidence
 
 __all__ = [
@@ -685,6 +685,7 @@ def solve(
             "start_letter": start_letter,
             "remainder": "reverse" if reversed_tail else "forward",
             "keywords_tried": tried,
+            "key_space_log10": math.log10(max(1, tried)),
             "duplicate_alphabets_skipped": duplicates,
             "source": "dictionary search",
             "ciphertext_ic": index_of_coincidence(letters),
@@ -740,6 +741,9 @@ def solve(
             "alphabet": cleaned_alphabet,
             "source": provenance,
             "keyword_analysis": evidence,
+            "key_space_log10": (
+                0.0 if provenance == "supplied alphabet"
+                else log10_assignments(len(set(letters)))),
             "ciphertext_ic": index_of_coincidence(letters),
             "chi_squared_plain": chi_squared_english(plaintext),
         }

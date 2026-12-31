@@ -9,6 +9,7 @@ building block of every periodic cipher here. Method: ALGORITHMS.md,
 
 from __future__ import annotations
 
+import math
 from typing import Any, Sequence
 
 from .candidates import Candidate, CandidateSet
@@ -253,6 +254,7 @@ def solve(
         plaintext = plaintexts[shift]
         diagnostics: dict[str, Any] = {
             "shifts_tested": ALPHABET_SIZE,
+            "key_space_log10": math.log10(ALPHABET_SIZE),
             "chi_squared": chi_squared[shift],
             "rank_by_chi2": chi_ranks[shift],
             "rank_by_ngram": score_ranks[shift],

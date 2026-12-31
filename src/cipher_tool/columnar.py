@@ -27,7 +27,7 @@ from .normalize import (
     letters_only,
     normalize,
 )
-from .scoring import EnglishScorer, annotate, default_scorer
+from .scoring import EnglishScorer, annotate, default_scorer, log10_orders
 from .statistics import divisors
 
 #: Longest keyword :func:`solve` tries when it is not told the key length.
@@ -855,6 +855,8 @@ def solve(
                 "permutation": ",".join(str(column) for column in order),
                 "search": "exhaustive" if exhaustive else "greedy (not exhaustive)",
                 "column_pair_score": adjacency,
+                "key_space_log10": log10_orders(count),
+                "rearranged": True,
             }
             annotate(diagnostics, plaintext, engine)
             results.add(
@@ -1177,6 +1179,9 @@ def solve_double(
             "second_key_length": second_count,
             "first_permutation": best_first,
             "second_permutation": best_second,
+            "key_space_log10": (log10_orders(first_count)
+                                + log10_orders(second_count)),
+            "rearranged": True,
             "search": (
                 f"simulated annealing, {restarts} restarts x {iterations} "
                 "steps (not exhaustive)"

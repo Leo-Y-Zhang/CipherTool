@@ -20,7 +20,13 @@ from . import columnar, polybius, substitution
 from .candidates import Candidate, CandidateSet
 from .normalize import NormalizedText, group_text, normalize
 from .polybius import ADFGVX_LABELS, ADFGX_LABELS
-from .scoring import EnglishScorer, annotate, default_scorer
+from .scoring import (
+    EnglishScorer,
+    annotate,
+    default_scorer,
+    log10_assignments,
+    log10_orders,
+)
 
 #: Longest transposition key the sweep tries when not told one. Every length
 #: up to this is enumerated exhaustively, so the cost is the factorial: 8! is
@@ -251,6 +257,8 @@ def solve(
             "transposition_permutation": order,
             "digraph_ic": round(digraph_ic(stream), 5),
             "cells_used": len(distinct),
+            "key_space_log10": (log10_orders(count)
+                                + log10_assignments(len(distinct))),
             "key_lengths_tried": ",".join(str(value) for value in tried),
             "tied_orders": len(tied),
             "square": _render_square(pairs, best.plaintext, ADFGVX_LABELS),

@@ -23,7 +23,7 @@ from .columnar import (
     keyword_from_order,
 )
 from .normalize import NormalizedText, group_text, letters_only, normalize
-from .scoring import EnglishScorer, annotate, default_scorer
+from .scoring import EnglishScorer, annotate, default_scorer, log10_orders
 
 #: Largest block size :func:`solve` tries when it is not told one. The auto
 #: pipeline sets its own ceilings (8, 20, 30); standalone callers can raise
@@ -471,6 +471,8 @@ def solve(
             plaintext = decrypt(letters, order)
             diagnostics: dict[str, Any] = {
                 "period": size,
+                "key_space_log10": log10_orders(size),
+                "rearranged": True,
                 "rotation": rotation,
                 "rotation_basis": basis,
                 "polish_moves": moves,

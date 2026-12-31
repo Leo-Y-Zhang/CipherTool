@@ -17,7 +17,7 @@ from typing import Any, Iterable, Sequence
 from .candidates import Candidate, CandidateSet
 from .normalize import NormalizedText, normalize
 from .polybius import LETTERS_AND_DIGITS, PolybiusSquare, clean_keyword
-from .scoring import EnglishScorer, annotate, default_scorer
+from .scoring import EnglishScorer, annotate, default_scorer, log10_orders
 
 #: Periods searched by :func:`solve` unless told otherwise.
 DEFAULT_MAX_PERIOD = 15
@@ -251,6 +251,7 @@ def solve(
                 "period": label,
                 "square": board.name,
                 "grid": board.symbols,
+                "key_space_log10": math.log10(len(boards) * len(periods)),
                 "blocks": len(_blocks(len(plaintext), period)),
             }
             if period == 1:
@@ -549,6 +550,7 @@ def solve_unknown_square(
         plaintext = decrypt(letters, square, value)
         diagnostics: dict[str, Any] = {
             "period": value,
+            "key_space_log10": log10_orders(25),
             "square": best_cells,
             "square_grid": " ".join(best_cells[i:i + 5]
                                     for i in range(0, 25, 5)),

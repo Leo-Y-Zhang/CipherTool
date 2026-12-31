@@ -22,7 +22,7 @@ import time
 
 from .candidates import Candidate, CandidateSet
 from .normalize import NormalizedText, letters_only, normalize
-from .scoring import EnglishScorer, annotate, default_scorer
+from .scoring import EnglishScorer, annotate, default_scorer, log10_orders
 
 ALPHABET = "ABCDEFGHIKLMNOPQRSTUVWXYZ"
 _VALUES = tuple(ord(letter) - 65 for letter in ALPHABET)
@@ -200,6 +200,7 @@ def solve(source: str | NormalizedText, *, scorer: EnglishScorer | None = None,
             "square_two": key_two,
             "ciphertext_letters": len(letters),
             "restart": attempt + 1,
+            "key_space_log10": 2 * log10_orders(25),
             "moves_evaluated": evaluated,
             "time_budget_hit": budget_hit,
             "search": "simulated annealing over two squares; not exhaustive",

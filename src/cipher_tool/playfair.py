@@ -29,7 +29,13 @@ from .normalize import (
     letters_only,
     normalize,
 )
-from .scoring import EnglishScorer, annotate, default_scorer, load_corpus_text
+from .scoring import (
+    EnglishScorer,
+    annotate,
+    default_scorer,
+    load_corpus_text,
+    log10_orders,
+)
 
 __all__ = [
     "PlayfairSquare",
@@ -1514,7 +1520,10 @@ def solve(
     ):
         square = square_from_letters(result.letters, omit=reference.omitted)
         plaintext = decrypt(letters, square, column_rule=column_rule)
-        evidence: dict[str, object] = {}
+        evidence: dict[str, object] = {
+            # The 25 cyclic rotations of a square encipher identically.
+            "key_space_log10": log10_orders(25) - math.log10(25),
+        }
         annotate(evidence, plaintext, engine)
         attempts.append((result, plaintext, evidence))
         evaluated = result.moves

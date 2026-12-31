@@ -10,6 +10,7 @@ Method and measurements: ALGORITHMS.md, "Vigenere".
 from __future__ import annotations
 
 import itertools
+import math
 import time
 from collections import Counter
 from dataclasses import dataclass
@@ -1256,7 +1257,10 @@ def solve(
         if length > len(letters):
             continue
 
-        diagnostics = {"search": "chi-squared per column"}
+        diagnostics = {
+            "search": "chi-squared per column",
+            "key_space_log10": length * math.log10(ALPHABET_SIZE),
+        }
         row = evidence_by_length.get(length)
         if row is not None:
             diagnostics["length_rank"] = row.rank
@@ -1315,6 +1319,7 @@ def solve(
                     f"length {length}"
                 ),
                 "keys_tried": found.keys_tried,
+                "key_space_log10": length * math.log10(ALPHABET_SIZE),
                 "exhaustive": found.exhaustive,
                 "ranking_sample_letters": found.sample_length,
                 "ranking_sample_score": sample_score,

@@ -15,7 +15,7 @@ from typing import Final, Iterable, Mapping, Sequence
 
 from .candidates import Candidate, CandidateSet
 from .normalize import ALPHABET, NormalizedText, fold_to_ascii
-from .scoring import EnglishScorer, annotate, default_scorer
+from .scoring import EnglishScorer, annotate, default_scorer, log10_assignments
 
 # --- Alphabets and label sets ---
 
@@ -785,6 +785,8 @@ def solve(
                         "square": shape.name,
                         "grid": shape.symbols,
                         "symbols_read": len(trimmed),
+                        "key_space_log10": math.log10(
+                            len(orders) * len(squares) * len(shapes)),
                         "letters_out": len(plaintext),
                     }
                     if dropped:
@@ -922,6 +924,7 @@ def solve_unknown_square(
 
     diagnostics: dict[str, object] = {
         "cells_used": len(cells),
+        "key_space_log10": log10_assignments(len(cells)),
         "square": " ".join(f"{cell}={letter}"
                            for cell, letter in sorted(recovered.items())),
         "search": (

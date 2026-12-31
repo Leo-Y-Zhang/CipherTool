@@ -12,6 +12,7 @@ to English are scored.
 
 from __future__ import annotations
 
+import math
 import re
 
 from .candidates import Candidate, CandidateSet
@@ -69,7 +70,8 @@ def solve(source: str | NormalizedText, *, scorer=None, top: int = 5,
         form = "Vigenere" if sign == 1 else "Beaufort"
         restart = block < n
         diag = {"block": block if restart else None, "words_reversed": reverse,
-                "form": form, "primer": chr(65 + k)}
+                "form": form, "primer": chr(65 + k),
+                "key_space_log10": math.log10(26 * len(tried))}
         annotate(diag, plain, engine)
         every = f"restarted every {block} letters" if restart else "one chain"
         flip = ", each word written backwards" if reverse else ""

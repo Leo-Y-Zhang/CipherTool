@@ -11,6 +11,7 @@ ALGORITHMS.md, "English scoring" and "Word coverage".
 from __future__ import annotations
 
 import math
+from collections import Counter
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -690,11 +691,75 @@ def normalised_score(text: str) -> float:
     return default_scorer().normalised(text)
 
 
+def log10_orders(count: int) -> float:
+    """log10 of the number of orders *count* things can be put in."""
+    return math.lgamma(count + 1) / math.log(10)
+
+
+def log10_assignments(symbols: int, alphabet: int = ALPHABET_SIZE) -> float:
+    """log10 of the ways to give each of *symbols* cipher symbols a letter.
+
+    No letter is used twice, as in a simple substitution. With more symbols
+    than letters that is impossible, so then letters may repeat.
+    """
+    if symbols > alphabet:
+        return symbols * math.log10(alphabet)
+    return log10_orders(alphabet) - log10_orders(alphabet - symbols)
+
+
+#: A run of this many letters seen before counts as copied, not as news.
+REPEAT_LETTERS = 4
+
+
+def chance_log10(
+    scorer: EnglishScorer,
+    plaintext: str,
+    key_space: float,
+    *,
+    rearranged: bool = False,
+) -> float:
+    """log10 of how many readings this good the search finds in random letters.
+
+    The model is a probability distribution over texts, so at most ``1/p``
+    texts can have probability ``p`` or more. A random text of ``n`` letters
+    is one of ``26**n``, so one key turns it into a text that good with a
+    chance of at most ``1 / (p * 26**n)``, and ``10**key_space`` keys are
+    expected to find at most that many times as many. It is an upper bound: a
+    small value means the reading is no accident, a value near or above 0
+    means the search finds something as fluent in noise.
+
+    Letters that repeat an earlier run are left out of the count, because a
+    periodic ciphertext forces them: TMENTMENTMEN is one word of evidence.
+
+    *rearranged* is for transpositions. The letters are given and only their
+    order was searched, so the comparison is with the orders those letters
+    have, not with every text of that length.
+    """
+    letters = _letters(plaintext)
+    if not letters:
+        return key_space
+    if rearranged:
+        texts = log10_orders(len(letters)) - sum(
+            log10_orders(count) for count in Counter(letters).values())
+        return key_space - texts - scorer.score(letters)
+    seen: set[str] = set()
+    fresh = 0
+    for end in range(1, len(letters) + 1):
+        run = letters[max(0, end - REPEAT_LETTERS):end]
+        fresh += run not in seen
+        seen.add(run)
+    return key_space - fresh * (
+        math.log10(ALPHABET_SIZE) + scorer.normalised(letters))
+
+
 def annotate(diagnostics: dict, plaintext: str, scorer: EnglishScorer) -> dict:
     """Attach the standard evidence fields to a candidate's diagnostics.
 
     Every solver calls this so that candidate reports are consistent and
-    ``Candidate.confidence`` always has the two signals it needs.
+    ``Candidate.confidence`` always has the signals it needs. A solver that
+    searched puts ``key_space_log10`` in *diagnostics* first (and
+    ``rearranged`` for a transposition); ``chance_log10`` then says whether
+    the text is long enough for that many keys.
     """
     report = scorer.breakdown(plaintext)
     diagnostics["normalised_score"] = report.ngram_per_letter
@@ -711,6 +776,11 @@ def annotate(diagnostics: dict, plaintext: str, scorer: EnglishScorer) -> dict:
             "window, though the whole scores badly -- the rest may be "
             "numbers, coordinates or a key rather than prose"
         )
+    key_space = diagnostics.get("key_space_log10")
+    if key_space is not None:
+        diagnostics["chance_log10"] = round(chance_log10(
+            scorer, plaintext, key_space,
+            rearranged=bool(diagnostics.get("rearranged"))), 2)
     words = scorer.find_words(plaintext, minimum_length=5)[:6]
     if words:
         diagnostics["words_seen"] = ", ".join(words)
