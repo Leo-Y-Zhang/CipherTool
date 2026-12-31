@@ -335,6 +335,21 @@ Together the two measurements separate the three main families:
 This table is the whole basis of the heuristic report -- and it is a
 heuristic, not an identification.
 
+**A family is called `likely` only beyond what chance gives,** one text in a
+thousand, and that depends on the length. The IC of random letters scatters
+round 0.0385: one text in a thousand passes 0.0492 at 100 letters and 0.0395 at
+1,000 (IC is Pearson's chi-squared in other units, so its table gives the
+limit). A fixed margin of 0.002 used to serve for every length, and 71 of 502
+random texts of 100 to 1,000 letters were `likely` polyalphabetic; none is now.
+The price is short Vigenere messages with a key of 5: 33 of 50 were `likely`
+polyalphabetic at 100 letters and none is, 21 of 25 at 200 and 14 are. They
+stay `possible`, and the report says that random letters get this far too.
+
+A key length is `likely` only if its columns look more like one alphabet than
+the text as a whole does, by 3.1 standard deviations. A Caesar message looks
+like English in columns of any width, and 47 of 125 were told a likely key
+length; 2 are now.
+
 ### Kasiski examination
 
 If a repeated plaintext string happens to line up with the same part of a
@@ -589,6 +604,11 @@ readings are compared. A substitution climb has 26! keys and can swap two rare
 letters of a Caesar message for a hair more score than the message itself:
 ASKQUESTIONS came first as ASJQUESTIONS, `strong`, above the true reading. Most
 of the gain in the "right" columns is this.
+
+The noise has 26 letters, and a text of two or three symbols has not. For it the
+figure printed as `chance` says too much: 2 of 15 random texts of two letters had
+a reading past the limit. None was `strong`, because so few letters fail the
+word and letter checks, but there the label rests on those alone.
 
 What the check does not catch is a reading that is nearly right. The four in the
 last column are two substitutions with rare letters exchanged (KHISLODGING for

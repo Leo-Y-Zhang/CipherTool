@@ -36,6 +36,10 @@ Add entries here as you work. Suggested headings: `Added`, `Changed`,
 - **Readings pay for their keys before they are ranked.** On a 200-letter
   Caesar message the substitution climb came first with ASJQUESTIONS for
   ASKQUESTIONS, `strong`, a hair above the true reading.
+- **A cipher family is called `likely` only beyond what chance gives.** 71 of
+  502 random texts of 100 to 1,000 letters were `likely` polyalphabetic, and 47
+  of 125 Caesar messages had a `likely` key length; now none and 2. One letter
+  over and over is no longer the signature of a fractionating cipher.
 - **A very long text is measured on its first 20,000 letters:** repeats,
   periods and the evidence for each reading. The report says so.
 - **The Bifid square climb steps about 2.6 times faster.** Decrypting was

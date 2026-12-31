@@ -356,6 +356,30 @@ def analyse(
 RELIABLE_SAMPLE = 100
 
 
+def _flat_ic_limit(length: int) -> float:
+    """The IC that one random text in a thousand of this length passes.
+
+    IC is Pearson's chi-squared against 26 equal letters in other units, and
+    52.62 is what chi-squared passes once in a thousand times with 25 degrees
+    of freedom.
+    """
+    return (length - 26 + 52.62) / (26 * (length - 1))
+
+
+def _columns_stand_out(stats: TextStatistics, period: int,
+                       column_ic: float) -> bool:
+    """True when the columns look more like one alphabet than the text does.
+
+    A Caesar message looks like English in columns of any width, because it
+    does as a whole. Only the gain is evidence of a key, and it has to be
+    3.1 standard deviations: once in a thousand times by chance.
+    """
+    ic = stats.ic_periods[0][1]  # period 1 is the text the columns came from
+    length = min(stats.length, SAMPLE_LETTERS)
+    pairs = length * (length / period - 1) / 2  # of letters in one column
+    return column_ic - ic > 3.1 * math.sqrt(ic * (1 - ic) / pairs)
+
+
 def cipher_family_hypotheses(stats: TextStatistics) -> list[Hypothesis]:
     """Suggest which families are worth trying, with the evidence for each.
 
@@ -428,12 +452,17 @@ def cipher_family_hypotheses(stats: TextStatistics) -> list[Hypothesis]:
             )
 
     # -- 2. English-like IC, scrambled distribution ------------------------
+    few_symbols = stats.unique_letters <= 6 and length >= 40
     if ic > 0.058 and chi >= 0.12:
         hypotheses.append(
             Hypothesis(
                 "Monoalphabetic substitution (Caesar, Atbash, affine, "
                 "keyword, general substitution)",
-                "likely" if not small_sample else "possible",
+                "possible" if small_sample or few_symbols else "likely",
+                f"IC={ic:.4f} is far above English ({ENGLISH_IC:.4f}), because "
+                f"the text uses only {stats.unique_letters} different "
+                f"letters{caveat}."
+                if few_symbols else
                 f"IC={ic:.4f} is close to English ({ENGLISH_IC:.4f}), so one "
                 f"fixed alphabet was used, but chi2/letter={chi:.3f} shows the "
                 f"letters have been relabelled{caveat}.",
@@ -466,12 +495,17 @@ def cipher_family_hypotheses(stats: TextStatistics) -> list[Hypothesis]:
                 f"with the text not being English underneath at all{caveat}."
             )
         else:
-            strength = "likely" if ic < 0.050 and not small_sample else "possible"
+            by_chance = ic <= _flat_ic_limit(length)
+            strength = ("likely" if ic < 0.050 and not small_sample
+                        and not by_chance else "possible")
             reason = (
                 f"IC={ic:.4f} sits between random ({RANDOM_IC:.4f}) and "
                 f"English ({ENGLISH_IC:.4f}), which is what mixing several "
                 f"alphabets does{caveat}."
             )
+            if by_chance:
+                reason += (f" In {length} letters random text gets this far "
+                           "too, so it settles nothing alone.")
 
         hypotheses.append(
             Hypothesis(
@@ -559,7 +593,8 @@ def cipher_family_hypotheses(stats: TextStatistics) -> list[Hypothesis]:
         hypotheses.append(
             Hypothesis(
                 f"Repeating key of length {ic_top}",
-                "likely" if not small_sample else "possible",
+                "likely" if not small_sample
+                and _columns_stand_out(stats, ic_top, ic_value) else "possible",
                 f"Two independent tests agree. {kasiski_note} {ic_note}",
                 (f"cipher_tool vigenere <file> --key-length {ic_top}",),
             )
@@ -630,7 +665,7 @@ def cipher_family_hypotheses(stats: TextStatistics) -> list[Hypothesis]:
             )
         )
 
-    if stats.unique_letters <= 6 and length >= 40:
+    if few_symbols and stats.unique_letters > 1:
         hypotheses.append(
             Hypothesis(
                 "Fractionating cipher over a small alphabet (ADFGX-style, "

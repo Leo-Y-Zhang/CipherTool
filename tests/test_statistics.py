@@ -8,11 +8,14 @@ claim certainty.
 
 from __future__ import annotations
 
+import random
 import unittest
 
 from cipher_tool.normalize import ALPHABET, letters_only
-from cipher_tool.scoring import corpus_files
+from cipher_tool.scoring import corpus_files, load_corpus_text
 from cipher_tool.statistics import (
+    SAMPLE_LETTERS,
+    _columns_stand_out,
     _kasiski_shortlist,
     analyse,
     chi_squared_english,
@@ -265,6 +268,51 @@ class TestHypotheses(unittest.TestCase):
         ][0]
         self.assertEqual(monoalphabetic.confidence, "possible")
         self.assertIn("unreliable", monoalphabetic.reason)
+
+    def likely(self, text: str) -> list[str]:
+        return [h.family for h in analyse(text).hypotheses
+                if h.confidence == "likely"]
+
+    def test_random_letters_of_any_length_are_not_likely_anything(self) -> None:
+        # Settled for 500 letters before, with one margin for every length.
+        # A short text strays further from flat: 71 of 450 random texts of 100
+        # to 200 letters were "likely" polyalphabetic. The limit lets one in a
+        # thousand past.
+        rng = random.Random(1008)
+        named = [found for length in (100, 150, 200) for _ in range(100)
+                 if (found := self.likely(
+                     "".join(rng.choices(ALPHABET, k=length))))]
+        self.assertLessEqual(len(named), 1, named[:3])
+
+    def test_one_alphabet_has_no_likely_key_length(self) -> None:
+        # Every way of splitting a Caesar message gives columns that look like
+        # English, because the whole message does. That is no key length.
+        text = sample_english(6000)
+        named = [start for start in range(0, 5800, 200) if any(
+            "Repeating key" in family for family in
+            self.likely(caesar(text[start:start + 200], 7)))]
+        self.assertEqual(named, [])
+        # Periods are measured on the first letters of a very long text, so
+        # those are what they are compared with, not the whole.
+        prose = letters_only(load_corpus_text())[:SAMPLE_LETTERS]
+        self.assertEqual(len(prose), SAMPLE_LETTERS)
+        stats = analyse(caesar(prose, 7) + ALPHABET * 2000)
+        self.assertEqual([period for period, ic in stats.ic_periods[1:]
+                          if _columns_stand_out(stats, period, ic)], [])
+        found = self.likely(vigenere(text[:200], "KEYWORD"))
+        self.assertIn("Repeating key of length 7", found)
+
+    def test_a_few_symbols_are_not_called_english(self) -> None:
+        # One letter over and over is no signature of anything, and an index
+        # of coincidence of 1 is not close to 0.0667.
+        self.assertEqual(self.likely("E" * 150), [])
+        rng = random.Random(1008)
+        coordinates = "".join(rng.choices("ADFGX", k=200))
+        self.assertEqual(len(self.likely(coordinates)), 1)
+        self.assertIn("Fractionating", self.likely(coordinates)[0])
+        for text in ("E" * 150, coordinates):
+            self.assertNotIn("close to English", " ".join(
+                h.reason for h in analyse(text).hypotheses))
 
     def test_no_hypothesis_ever_claims_certainty(self) -> None:
         for text in (sample_english(), caesar(sample_english(), 7),
